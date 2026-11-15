@@ -251,11 +251,13 @@ input[type=color]{width:28px;height:24px;border:0;background:none;padding:0;curs
 .pane.loading .spin{display:grid}
 .spinner{width:36px;height:36px;border-radius:50%;border:3px solid #333;border-top-color:var(--accent);animation:rot .8s linear infinite}
 @keyframes rot{to{transform:rotate(360deg)}}
+.cedges.cgrid{padding-left:8px;border-left:1px solid #ddd;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}.cedges.cgrid input{width:14px;height:14px;margin:0;accent-color:#2F6BFF}
 .cedges{display:flex;gap:6px;font-size:12px;color:#555}.cedges.cstep{padding-left:8px;border-left:1px solid #ddd}.cedges.cstep input{width:48px}.cedges label{display:flex;align-items:center;gap:3px}.cedges input{width:56px;height:26px;border:1px solid #ccc!important;border-radius:6px;padding:0 4px;font:inherit;color:#000!important;background:#fff!important;text-align:right}
 .qc-crop{display:none;justify-content:center;align-items:center;min-height:56px;padding:8px 16px}
 .stage.cropping .qc{display:none}.stage.cropping .qc-crop{display:flex}.qc-crop .cropbar{position:static;transform:none;box-shadow:none}
 .cropbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:none;align-items:center;gap:10px;background:#fff;color:#000;border-radius:var(--pill);padding:6px 6px 6px 16px;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:3;white-space:nowrap}
 .cropbar.show{display:flex}
+@media(max-width:600px){.cropbar{flex-wrap:wrap;justify-content:center;white-space:normal;border-radius:12px;max-width:calc(100vw - 24px);row-gap:6px;column-gap:8px;padding:8px}.cropbar .cedges.cstep,.cropbar .cedges.cgrid{border-left:0;padding-left:0}.qc-crop{height:auto!important}}  /* 휴대폰: 크롭 막대 줄바꿈 */
 .cropbar .btn-dark{background:#eee;color:#000}.cropbar .btn-dark:hover{background:#ddd}
 .qc{display:flex;gap:8px;align-items:center;justify-content:safe center;padding:12px 16px 14px;min-height:56px;overflow-x:auto;scrollbar-width:none}
 .qc::-webkit-scrollbar{display:none}
@@ -539,7 +541,7 @@ a.btn{text-decoration:none}
           <button data-v="pen" data-tip="펜" data-k="P" data-i="pen-line"></button>
           <button data-v="bucket" data-tip="페인트통 (클릭한 곳과 비슷한 색 영역을 채움)" data-k="G" data-i="paint-bucket"></button>
         </div>
-        <div class="cropbar" id="cropbar"><span id="cropInfo">—</span><span class="cedges" title="각 변에서 잘라낼 폭(px) · 변을 클릭한 뒤 방향키로 1px (Shift 10px)"><label>좌<input id="cL" type="number" min="0"></label><label>상<input id="cT" type="number" min="0"></label><label>우<input id="cR" type="number" min="0"></label><label>하<input id="cB" type="number" min="0"></label></span><span class="cedges cstep" title="모서리·변을 클릭할 때마다 이만큼씩 안쪽으로 잘라요 (모서리는 양쪽 변 모두)"><label>클릭당<input id="cStep" type="number" min="1" max="500" step="1">px</label></span><button class="btn btn-dark btn-sm" id="cropCancel">취소 Esc</button><button class="btn btn-green btn-sm" id="cropOk" data-i="check" data-s="14">확정 R</button></div>
+        <div class="cropbar" id="cropbar"><span id="cropInfo">—</span><span class="cedges" title="각 변에서 잘라낼 폭(px) · 변을 클릭한 뒤 방향키로 1px (Shift 10px)"><label>좌<input id="cL" type="number" min="0"></label><label>상<input id="cT" type="number" min="0"></label><label>우<input id="cR" type="number" min="0"></label><label>하<input id="cB" type="number" min="0"></label></span><span class="cedges cstep" title="모서리·변을 클릭할 때마다 이만큼씩 안쪽으로 잘라요 (모서리는 양쪽 변 모두)"><label>클릭당<input id="cStep" type="number" min="1" max="500" step="1">px</label></span><label class="cedges cgrid" title="크롭 중 회전할 때 수평 격자 보기 (Ctrl+')"><input type="checkbox" id="cGrid">격자</label><button class="btn btn-dark btn-sm" id="cropCancel">취소 Esc</button><button class="btn btn-green btn-sm" id="cropOk" data-i="check" data-s="14">확정 R</button></div>
         <div class="spin"><div class="spinner"></div></div>
       </section>
       <div class="welcome" id="welcome">
@@ -584,6 +586,7 @@ a.btn{text-decoration:none}
           <button class="tbtn" data-r="180">180°<kbd>W</kbd></button><button class="tbtn" data-r="270">270°<kbd>A</kbd></button>
         </div>
         <div class="sl"><span>기울기 °</span><input type="range" id="tilt" min="-5" max="5" step="0.05"><input type="number" id="tiltN" min="-45" max="45" step="0.05"></div>
+        <div class="toggle" id="tGrid" title="자유 회전(T)이나 크롭 중 회전할 때 화면에 가로·세로 격자를 깔아 수평을 맞추기 쉽게 해요 · Ctrl+' 로도 켜고 꺼요"><span>회전할 때 수평 격자 보기</span><span class="sw" id="swGrid"></span></div>
       </div>
 
       <div class="sec" id="toolOpts">
@@ -736,6 +739,7 @@ a.btn{text-decoration:none}
     <div><span>기울기 −0.5° / +0.5°</span><span><kbd>,</kbd><kbd>.</kbd></span></div>
     <div><span>기울기 −0.1° / +0.1°</span><span><kbd>Shift</kbd><kbd>,</kbd><kbd>.</kbd></span></div>
     <div><span>자유 회전 (드래그 · Shift=1°)</span><span><kbd>T</kbd></span></div>
+    <div><span>회전할 때 수평 격자 켜기/끄기</span><span><kbd>Ctrl '</kbd></span></div>
     <div><span>원본 수정 시작 / 완료 (취소 Esc)</span><span><kbd>O</kbd></span></div>
     <h4>도구</h4>
     <div><span>사각형 선택 / 원형 선택 (마퀴)</span><span><kbd>L</kbd><kbd>U</kbd></span></div>
@@ -1201,6 +1205,7 @@ vH.overlay=vO.overlay=(c,v)=>{if(v!==S.ev)return;
       c.beginPath();c.moveTo(x-9,y);c.lineTo(x-2,y);c.moveTo(x+2,y);c.lineTo(x+9,y);c.moveTo(x,y-9);c.lineTo(x,y-2);c.moveTo(x,y+2);c.lineTo(x,y+9);c.stroke();c.restore()}
     if(S.hover&&S.hover.v===v){c.save();c.strokeStyle='#fff';c.lineWidth=1.2;c.shadowColor='rgba(0,0,0,.9)';c.shadowBlur=2;
       c.beginPath();c.arc(S.hover.x,S.hover.y,Math.max(2,r),0,7);c.stroke();c.restore()}}
+  if(GRID&&v===S.ev&&S.cur&&(S.tool==='rotate'||(drag&&drag.type==='rotate')))drawGrid(c,v);
   if(drag&&drag.type==='rotate'){const t=drag.pend&&S.pending?(S.pending.a||0):S.edits.tilt;c.save();c.font='600 13px Pretendard,Malgun Gothic,sans-serif';
     const txt=`${t>=0?'+':''}${t.toFixed(1)}°`,w=c.measureText(txt).width+16;c.fillStyle='rgba(0,0,0,.8)';c.fillRect(drag.mx+14,drag.my+14,w,24);
     c.fillStyle='#fff';c.fillText(txt,drag.mx+22,drag.my+31);c.strokeStyle='rgba(47,107,255,.8)';c.setLineDash([4,4]);c.beginPath();c.moveTo(drag.cx,drag.cy);c.lineTo(drag.mx,drag.my);c.stroke();c.restore()}
@@ -1792,6 +1797,13 @@ function invertSel(){if(!S.sel){toast('먼저 영역을 선택하세요','warn')
 function fillSel(quiet){if(!S.cur)return;if(!S.sel){toast('먼저 영역을 선택하세요','warn');return}
   commit(e=>{e.paints=e.paints||[];e.paints.push({t:'fill',c:'#ffffff',sel:clone(S.sel)})});if(!quiet)toast('선택 영역을 흰색으로 채웠어요')}
 /* 선택하면 바로 흰색 채우기 (켜 두면 영역을 고를 때마다 채우고 선택은 풀기) */
+/* 수평 격자: 자유 회전 도구일 때, 크롭에서 돌릴 때 화면에 고정된 가로·세로 줄 (기본 켜짐) */
+let GRID=(()=>{try{return localStorage.getItem('scanqc:grid')!=='0'}catch(e){return true}})();
+function syncGrid(){$('#swGrid').classList.toggle('on',GRID);$('#cGrid').checked=GRID}
+function toggleGrid(){GRID=!GRID;try{localStorage.setItem('scanqc:grid',GRID?'1':'0')}catch(e){}syncGrid();vO.render();vH.render();toast(GRID?'회전할 때 수평 격자를 보여 줘요':'수평 격자를 껐어요')}
+function drawGrid(c,v){const g=Math.max(24,Math.round(Math.min(v.w,v.h)/16)),ox=(v.w/2)%g,oy=(v.h/2)%g;c.save();c.lineWidth=1;
+  c.strokeStyle='rgba(0,150,255,.30)';c.beginPath();for(let x=ox;x<v.w;x+=g){const X=Math.round(x)+.5;c.moveTo(X,0);c.lineTo(X,v.h)}for(let y=oy;y<v.h;y+=g){const Y=Math.round(y)+.5;c.moveTo(0,Y);c.lineTo(v.w,Y)}c.stroke();
+  c.strokeStyle='rgba(0,150,255,.75)';c.beginPath();const cx=Math.round(v.w/2)+.5,cy=Math.round(v.h/2)+.5;c.moveTo(cx,0);c.lineTo(cx,v.h);c.moveTo(0,cy);c.lineTo(v.w,cy);c.stroke();c.restore()}
 let SELFILL=(()=>{try{return localStorage.getItem('scanqc:selfill')==='1'}catch(e){return false}})();
 function syncSelFill(){$('#swSelFill').classList.toggle('on',SELFILL)}
 function autoFillSel(){if(!SELFILL||!S.sel||!S.cur||!S.edits)return;fillSel(true);S.sel=null;S.ev.render();syncUI()}
@@ -2066,6 +2078,7 @@ $('#cbRange').onclick=e=>{const b=e.target.closest('button');if(b){S.cbRange=b.d
 $('#cvCh').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){S.cvCh=b.dataset.v;drawCurve()}};
 $('#cvReset').onclick=e=>{e.preventDefault();if(S.cur)commit(()=>{colorObj(true).cv[S.cvCh]=clone(ID_CURVE)})};
 $('#selClear').onclick=clearSel;$('#selInv').onclick=invertSel;$('#selFill').onclick=()=>fillSel();
+$('#tGrid').onclick=toggleGrid;$('#cGrid').onchange=()=>{if($('#cGrid').checked!==GRID)toggleGrid()};syncGrid();
 $('#tSelFill').onclick=()=>{SELFILL=!SELFILL;try{localStorage.setItem('scanqc:selfill',SELFILL?'1':'0')}catch(e){}syncSelFill();toast(SELFILL?'영역을 고르면 바로 흰색으로 채워요':'흰색 자동 채우기를 껐어요')};syncSelFill();
 liveSlider($('#sizeR'),$('#sizeN'),v=>S.edits.resize.value=v);
 $('#tGray').onclick=()=>{if(S.cur)commit(()=>{const c=colorObj(true);c.gray=!c.gray})};
@@ -2158,6 +2171,7 @@ document.addEventListener('keydown',e=>{
   if(ctrl&&e.code==='KeyZ'){e.preventDefault();e.shiftKey?redo():undo();return}
   if(ctrl&&e.code==='KeyY'){e.preventDefault();redo();return}
   if(ctrl&&e.code==='KeyD'){e.preventDefault();clearSel();return}
+  if(ctrl&&e.code==='Quote'){e.preventDefault();toggleGrid();return}
   if(ctrl&&['Equal','NumpadAdd','Minus','NumpadSubtract','Digit0','Numpad0','Digit1','Numpad1'].includes(e.code)){e.preventDefault();
     const v=(S.hoverV&&S.hoverV.src)?S.hoverV:S.ev;if(!v.src)return;
     if(e.code==='Equal'||e.code==='NumpadAdd')stepPct(v,1);else if(e.code==='Minus'||e.code==='NumpadSubtract')stepPct(v,-1);
