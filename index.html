@@ -453,7 +453,6 @@ a.btn{text-decoration:none}
         <div class="field"><label data-i="folder-open" data-s="14">원본 폴더</label><div class="inp-wrap dropdir" data-k="orig"><input class="inp" id="dirOrig" placeholder="경로 입력·붙여넣기 · 또는 오른쪽 버튼" spellcheck="false" autocomplete="off"><button class="pick" id="pickOrig" title="폴더 선택" data-i="folder-search" data-s="17"></button></div></div>
         <div class="field"><label data-i="image" data-s="14">보정본 폴더 (HP · 저장할 곳)</label><div class="inp-wrap dropdir" data-k="hp"><input class="inp" id="dirHp" placeholder="경로 입력·붙여넣기 · 또는 오른쪽 버튼" spellcheck="false" autocomplete="off"><button class="pick" id="pickHp" title="폴더 선택" data-i="folder-search" data-s="17"></button></div></div>
         <button class="btn btn-green btn-block" id="btnOpen" data-i="folder-open" data-s="16">불러오기</button>
-      <button class="btn btn-dark btn-block" id="btnOpenOne" data-i="folder-tree" data-s="15" style="margin-top:6px" title="원본·보정본 폴더가 들어 있는 상위 폴더 하나만 고르면, 하위 폴더까지 뒤져 '원본'·'보정본' 이름의 폴더를 알아서 짝지어요 (예: 0001/원본 ↔ 0001/보정본)">상위 폴더 하나로 열기</button>
       <div class="open2"><button class="btn btn-dark" id="btnOpenDir" data-i="folder" data-s="15" title="폴더 하나를 하위 폴더까지 모두 열어 보정하고 각 파일에 그대로 덮어써 저장 (처음 모습은 처음 저장할 때 이 브라우저 안에 보관 · 원본으로 표시)">폴더 하나만 보정</button><button class="btn btn-dark" id="btnOpenFile" data-i="image" data-s="15" title="폴더 없이 이미지 파일 하나만 열어 보정하고 그 파일에 저장 (원본 사본은 따로 보관)">파일 하나만 보정</button></div>
         <div class="recent" id="recent"></div>
         <button class="pcdl" id="btnPc"><span data-i="monitor" data-s="16"></span><span><b>PC 설치형 받기</b><small>Windows · 인터넷 없이 · 전체 경로 표시</small></span><span data-i="download" data-s="15"></span></button>
@@ -699,7 +698,6 @@ a.btn{text-decoration:none}
     <h4>기본 흐름</h4>
     <ol>
       <li><b>폴더 지정</b> — 원본 폴더와 보정본(HP) 폴더를 넣고 <b>불러오기</b> · 하위 폴더 파일까지 모두 불러와요</li>
-      <li><b>상위 폴더 하나로 열기</b> — 원본·보정본 폴더가 들어 있는 상위 폴더 하나만 고르거나 창에 끌어다 놓으면, 하위 폴더까지 뒤져 '원본'·'보정본' 이름의 폴더를 알아서 짝지어요 (예: 0001/원본 ↔ 0001/보정본). 보정본이 없는 장은 옆 보정본 폴더에 새로 저장해요</li>
       <li><b>파일 하나만</b> — <b>파일 하나만 열어 보정</b> (또는 이미지를 창에 끌어다 놓기) → 고친 뒤 <kbd>Space</kbd> 면 그 파일에 저장</li>
       <li><b>검수</b> — 이상 없으면 <kbd>Space</kbd> (저장 + 다음 장) · <kbd>←</kbd><kbd>→</kbd> 로 넘겨도 고친 내용은 자동 저장</li>
       <li><b>필요한 장만 고치기</b> — 회전·크롭·지우기 등으로 고친 뒤 <kbd>Space</kbd> · 실수했으면 <kbd>Ctrl Z</kbd>, 처음 상태로 <kbd>X</kbd></li>
@@ -1968,9 +1966,9 @@ async function startSource(src,btn){
       .then(n=>{if(n)toast(`지난번 창을 닫을 때 남은 수정 ${n}건을 저장했어요`,'ok',4500)});
   }catch(e){toast(e.message,'err',6000)}finally{if(btn)btn.disabled=false}}
 async function renderRecent(){const box=$('#recent');if(!window.indexedDB||!window.showDirectoryPicker){box.innerHTML='';return}
-  const all=(await Engine.IDB.all().catch(()=>[])).sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,6);
+  const all=(await Engine.IDB.all().catch(()=>[])).filter(r=>r.orig&&r.hp&&r.origName&&r.hpName).sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,6);
   box.innerHTML=all.length?'<b>최근 폴더</b>'+all.map(r=>{const st=r.statuses||{},n=Object.values(st).filter(v=>v&&v!=='skipped').length;
-    const t=`${r.origPath||r.origName} → ${r.hpPath||r.hpName}`;return`<button class="rec" data-id="${r.id}" title="${escH(t)}"><span>${escH(r.origName)} → ${escH(r.hpName)}</span><small>${n}장</small><i class="x" data-del="${r.id}" title="목록에서 지우기">${ic('x',12)}</i></button>`}).join(''):'';
+    const t=`${r.origPath||r.origName} → ${r.hpPath||r.hpName}`;return`<button class="rec" data-id="${r.id}" title="${escH(t)}"><span>${r.same?escH(r.hpName)+' (폴더 하나만)':escH(r.origName)+' → '+escH(r.hpName)}</span><small>${n}장</small><i class="x" data-del="${r.id}" title="목록에서 지우기">${ic('x',12)}</i></button>`}).join(''):'';
   box.onclick=async e=>{const d=e.target.closest('[data-del]');if(d){e.stopPropagation();await Engine.IDB.del(d.dataset.del);renderRecent();return}
     const b=e.target.closest('.rec');if(!b)return;const r=all.find(x=>x.id===b.dataset.id);if(r)openLocal(r)}}
 
@@ -2036,7 +2034,7 @@ for(const k of['orig','hp']){const i=$(DIRI[k]),w=i.closest('.inp-wrap');
     if(!it||!it.getAsFileSystemHandle){toast('이 브라우저는 폴더 끌어다 놓기를 지원하지 않아요 · 오른쪽 버튼을 쓰세요','warn');return}
     const h=await it.getAsFileSystemHandle();if(!h||h.kind!=='directory'){toast('폴더를 끌어다 놓으세요','warn');return}
     L[k]=h;L.path[k]=await knownPath(k,h);i.value='';syncDirs();if(L.orig&&L.hp)toast('두 폴더가 준비됐어요 · 불러오기를 누르세요')})}
-$('#btnOpenFile').onclick=()=>openSingle();$('#btnOpenOne').onclick=()=>openOne();$('#btnOpenDir').onclick=()=>openSame();
+$('#btnOpenFile').onclick=()=>openSingle();$('#btnOpenDir').onclick=()=>openSame();
 /* 이미지 파일 하나를 창에 끌어다 놓아도 열림 (폴더 입력칸 위는 제외) */
 addEventListener('dragover',e=>{if(!e.target.closest||!e.target.closest('.inp-wrap,.dirbtn,input'))e.preventDefault()});
 addEventListener('drop',async e=>{if(e.target.closest&&e.target.closest('.inp-wrap,.dirbtn,input'))return;e.preventDefault();const it=[...(e.dataTransfer&&e.dataTransfer.items||[])].find(x=>x.kind==='file');if(!it||!it.getAsFileSystemHandle)return;
