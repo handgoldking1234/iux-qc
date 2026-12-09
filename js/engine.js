@@ -148,14 +148,39 @@
   class FileRec {
     constructor(o) { Object.assign(this, { hpVer: 0, origVer: 0, hasBackup: false, qc: null, status: '' }, o); }
     has(side) { return side === 'hp' ? !!this.hpName : !!this.origName; }
-    get target() { return this.hpName || this.origName; }
+    get target() { return this.hpName || this.hpTo || this.origName; }
   }
 
   /* ================================================================ 내 PC 폴더 */
   class LocalSource {
-    constructor(origDir, hpDir, rec) { this.kind = 'local'; this.o = origDir; this.h = hpDir; this.rec = rec; this.persistT = null; }
-    get label() { return { mode: 'local', orig_folder: this.o.name, hp_folder: this.h.name }; }
-    get title() { return `${this.rec.origPath || this.o.name} → ${this.rec.hpPath || this.h.name}`; }
+    constructor(origDir, hpDir, rec) { this.kind = 'local'; this.o = origDir; this.h = hpDir; this.rec = rec; this.persistT = null; this.one = !!(rec && rec.one); }
+    get label() { return { mode: 'local', orig_folder: this.o.name, hp_folder: this.one ? this.h.name + ' (한 폴더)' : this.h.name }; }
+    get title() { return this.one ? `${this.rec.origPath || this.o.name} (원본·보정본 자동 찾기)` : `${this.rec.origPath || this.o.name} → ${this.rec.hpPath || this.h.name}`; }
+    /* 상위 폴더 하나로 열기: 경로 중 '원본'·'보정본' 같은 이름의 폴더로 어느 쪽인지 가림
+       예) 0001/원본/a.tif ↔ 0001/보정본/a.tif · 원본/0001/a.tif ↔ 보정본/0001/a.tif */
+    static sideOf(seg) {
+      const o = /원본|^orig|^org$|^raw$|^src$|^source$/i.test(seg), h = /보정|수정본|검수본|완료|^hp|^result|^edit|^out|^final|^fixed/i.test(seg);
+      return o === h ? null : o ? 'orig' : 'hp';
+    }
+    static async listOne(root) {
+      const O = new Map(), H = new Map(), hpSeg = new Map(), loose = [];
+      const walk = async (d, segs) => {
+        for await (const [n, hd] of d.entries()) {
+          if (n.startsWith('.') || n.startsWith('~')) continue;
+          if (hd.kind === 'directory') { await walk(hd, [...segs, n]); continue; }
+          if (!Codec.EXTS.includes(Codec.extOf(n))) continue;
+          const k = segs.findLastIndex(x => LocalSource.sideOf(x));
+          if (k < 0) { loose.push(segs.concat(n).join('/')); continue; }
+          const side = LocalSource.sideOf(segs[k]), rel = segs.concat(n).join('/'), key = stemOf([...segs.slice(0, k), ...segs.slice(k + 1), n].join('/')), par = segs.slice(0, k).join('/');
+          if (side === 'hp' && !hpSeg.has(par)) hpSeg.set(par, segs[k]);
+          const m = side === 'hp' ? H : O; if (!m.has(key)) m.set(key, { name: rel, h: hd, segs, k, n });
+        }
+      };
+      await walk(root, []);
+      const anyHp = [...hpSeg.values()][0] || '보정본';
+      for (const [key, o] of O) if (!H.has(key)) { const s = o.segs.slice(); s[o.k] = hpSeg.get(s.slice(0, o.k).join('/')) || anyHp; o.hpTo = s.concat(o.n).join('/'); }
+      return { O, H, loose };
+    }
     /* 하위 폴더까지 모두 찾음 · 이름 = 하위 경로 (예: 0001/0001-001.tif) · 다른 쪽 폴더가 안에 들어 있으면 건너뜀 */
     static async list(dir, skip) {
       const m = new Map(), walk = async (d, pre) => {
@@ -177,11 +202,15 @@
     }
     async open() {
       if (!(await IDB.all().then(() => true, () => false))) await this.loadFromFolder();
-      const [H, O] = await Promise.all([LocalSource.list(this.h, this.o), LocalSource.list(this.o, this.h)]);
+      let H, O;
+      if (this.one) {
+        const r = await LocalSource.listOne(this.o); H = r.H; O = r.O; this.loose = r.loose;
+        if (!H.size && !O.size) { const e = new Error(r.loose.length ? `'원본'·'보정본' 이름의 하위 폴더를 못 찾았어요 (이미지 ${r.loose.length}장은 어느 쪽인지 몰라 뺐어요) · 원본·보정본 폴더를 따로 정해 주세요` : '이 폴더와 하위 폴더에 이미지 파일이 없어요'); throw e; }
+      } else[H, O] = await Promise.all([LocalSource.list(this.h, this.o), LocalSource.list(this.o, this.h)]);
       const stems = [...new Set([...H.keys(), ...O.keys()])].sort(natcmp), st = this.rec.statuses || {};
       this.files = stems.map(s => {
         const h = H.get(s), o = O.get(s), name = (h || o).name;
-        return new FileRec({ name, stem: s, hpName: h ? h.name : null, origName: o ? o.name : null, hpH: h ? h.h : null, origH: o ? o.h : null, status: st[name] || '' });
+        return new FileRec({ name, stem: s, hpName: h ? h.name : null, hpTo: !h && o && o.hpTo || null, origName: o ? o.name : null, hpH: h ? h.h : null, origH: o ? o.h : null, status: st[name] || '' });
       });
       this.by = new Map(this.files.map(f => [f.name, f]));
       let resume = this.files.findIndex(f => f.name === this.rec.last);
