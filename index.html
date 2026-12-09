@@ -431,6 +431,7 @@ a.btn{text-decoration:none}
 /* Tab: '이상 없음' 줄은 숨김 (경고가 있을 때만 작게 표시) */
 .app.focus .qc:has(.qc-ok),.app.focus .qc:empty{display:none}
 .app.focus .qc{min-height:0;padding:6px 8px}
+.open2{display:flex;gap:6px;margin-top:6px}.open2 .btn{flex:1;min-width:0;padding-left:6px;padding-right:6px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -453,7 +454,7 @@ a.btn{text-decoration:none}
         <div class="field"><label data-i="image" data-s="14">보정본 폴더 (HP · 저장할 곳)</label><div class="inp-wrap dropdir" data-k="hp"><input class="inp" id="dirHp" placeholder="경로 입력·붙여넣기 · 또는 오른쪽 버튼" spellcheck="false" autocomplete="off"><button class="pick" id="pickHp" title="폴더 선택" data-i="folder-search" data-s="17"></button></div></div>
         <button class="btn btn-green btn-block" id="btnOpen" data-i="folder-open" data-s="16">불러오기</button>
       <button class="btn btn-dark btn-block" id="btnOpenOne" data-i="folder-tree" data-s="15" style="margin-top:6px" title="원본·보정본 폴더가 들어 있는 상위 폴더 하나만 고르면, 하위 폴더까지 뒤져 '원본'·'보정본' 이름의 폴더를 알아서 짝지어요 (예: 0001/원본 ↔ 0001/보정본)">상위 폴더 하나로 열기</button>
-      <button class="btn btn-dark btn-block" id="btnOpenFile" data-i="image" data-s="15" style="margin-top:6px" title="폴더 없이 이미지 파일 하나만 열어 보정하고 그 파일에 저장 (원본 사본은 따로 보관)">파일 하나만 열어 보정</button>
+      <div class="open2"><button class="btn btn-dark" id="btnOpenDir" data-i="folder" data-s="15" title="폴더 하나를 하위 폴더까지 모두 열어 보정하고 각 파일에 그대로 덮어써 저장 (처음 모습은 처음 저장할 때 이 브라우저 안에 보관 · 원본으로 표시)">폴더 하나만 보정</button><button class="btn btn-dark" id="btnOpenFile" data-i="image" data-s="15" title="폴더 없이 이미지 파일 하나만 열어 보정하고 그 파일에 저장 (원본 사본은 따로 보관)">파일 하나만 보정</button></div>
         <div class="recent" id="recent"></div>
         <button class="pcdl" id="btnPc"><span data-i="monitor" data-s="16"></span><span><b>PC 설치형 받기</b><small>Windows · 인터넷 없이 · 전체 경로 표시</small></span><span data-i="download" data-s="15"></span></button>
         <div class="privacy" id="privacy" hidden><span data-i="shield-check" data-s="13"></span><span>이미지는 이 PC 밖으로 나가지 않아요. 사용 통계(폴더·파일 이름, 처리 건수)만 기록돼요.</span></div>
@@ -1900,6 +1901,7 @@ async function pickDir(which){
 async function perm(h,mode){try{if(await h.queryPermission({mode})==='granted')return true;return await h.requestPermission({mode})==='granted'}catch(e){return false}}
 async function openLocal(rec){
   if(rec&&rec.one)return openOne(rec.orig,rec);
+  if(rec&&rec.same)return openSame(rec.hp,rec);
   if(rec){L.path.orig=rec.origPath||'';L.path.hp=rec.hpPath||'';$(DIRI.orig).value='';$(DIRI.hp).value=''}
   else{for(const k of['orig','hp'])if(!(await resolveTyped(k))&&unq($(DIRI[k]).value)){
     toast(`'${unq($(DIRI[k]).value)}' 는 처음 여는 폴더라 경로만으로 열 수 없어요 · 오른쪽 버튼으로 한 번 고르면 다음부터 경로 입력만으로 열려요`,'warn',7000);$(DIRI[k]).focus();return}}
@@ -1910,7 +1912,7 @@ async function openLocal(rec){
   await perm(o,'readwrite');  /* 원본 수정을 원본 파일에도 저장하려면 필요 · 거절해도 검수는 가능 (원본은 안 바뀜) */
   if(await o.isSameEntry(h)){toast('원본 폴더와 보정본 폴더가 같으면 원본이 덮어써져요 · 다른 폴더를 고르세요','err',6000);return}
   L.orig=o;L.hp=h;syncDirs();
-  if(!rec){for(const r of await Engine.IDB.all().catch(()=>[])){try{if(!r.one&&await r.hp.isSameEntry(h)&&await r.orig.isSameEntry(o)){rec=r;break}}catch(e){}}}
+  if(!rec){for(const r of await Engine.IDB.all().catch(()=>[])){try{if(!r.one&&!r.same&&await r.hp.isSameEntry(h)&&await r.orig.isSameEntry(o)){rec=r;break}}catch(e){}}}
   if(!rec)rec={id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())),statuses:{},last:null,logs:[]};
   const CL={orig:await pathOwnedByOther('orig',unq($(DIRI.orig).value),o),hp:await pathOwnedByOther('hp',unq($(DIRI.hp).value),h)};
   const lab=(k,hd)=>{const v=CL[k]?'':unq($(DIRI[k]).value);return v&&lastSeg(v)===hd.name.toLowerCase()&&/[\\/]/.test(v)&&normPath(v)!==normPath(rec[k+'Path'])?v:rec[k+'Path']&&normPath(v)===normPath(rec[k+'Path'])?rec[k+'Path']:(L.path[k]&&lastSeg(L.path[k])===hd.name.toLowerCase()?L.path[k]:(rec[k+'Path']||''))};
@@ -1926,6 +1928,19 @@ async function openOne(h,rec){
   Object.assign(rec,{one:true,orig:h,hp:h,origName:h.name,hpName:'원본·보정본 자동',origPath:rec.origPath||h.name,hpPath:'',updated:Date.now()});
   await startSource(new Engine.LocalSource(h,h,rec),$('#btnOpenOne'));renderRecent();
   const lo=Engine.src&&Engine.src.loose;if(lo&&lo.length&&S.files&&S.files.length)toast(`'원본'·'보정본' 폴더 밖 이미지 ${lo.length}장은 어느 쪽인지 몰라 뺐어요`,'warn',5000)}
+/* 폴더 하나만 보정: 하위 폴더까지 모두 · 저장 = 각 파일에 덮어쓰기 · 원본 = 처음 모습 (처음 덮어쓸 때 브라우저 안에 백업) */
+async function openSame(h,rec){
+  if(!h){if(!window.showDirectoryPicker){toast('이 브라우저는 PC 폴더를 열 수 없어요 · PC용 Edge 또는 Chrome을 사용하세요','err',6000);return}
+    try{h=await showDirectoryPicker({id:'scanqc-same',mode:'readwrite',startIn:'documents'})}catch(e){if(e.name!=='AbortError')toast('폴더를 열 수 없어요 · '+e.message,'err',5000);return}}
+  if(!(await perm(h,'readwrite'))){toast('폴더에 저장할 권한을 허용해야 보정·저장할 수 있어요','warn',4500);return}
+  if(!rec){for(const r of await Engine.IDB.all().catch(()=>[])){try{if(r.same&&await r.hp.isSameEntry(h)){rec=r;break}}catch(e){}}}
+  if(!rec)rec={id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())),statuses:{},last:null,logs:[]};
+  Object.assign(rec,{same:true,orig:h,hp:h,origName:h.name+' (처음 모습)',hpName:h.name,origPath:'',hpPath:rec.hpPath||h.name,updated:Date.now()});
+  await startSource(new Engine.LocalSource(h,h,rec),$('#btnOpenDir'));renderRecent();
+  if(S.files&&S.files.length)toast('폴더 하나만 열었어요 · 저장하면 각 파일에 덮어써요 (처음 모습은 왼쪽 원본으로 보여요)','ok',4500)}
+/* 창에 폴더를 끌어다 놓으면: 안(두 단계까지)에 '원본'·'보정본' 폴더가 있으면 짝지어 열고, 없으면 폴더 하나만 보정 */
+async function dropDir(h){let pair=false;try{const look=async(d,depth)=>{for await(const[n,x]of d.entries()){if(x.kind!=='directory'||n.startsWith('.'))continue;if(Engine.LocalSource.sideOf(n))return true;if(depth&&await look(x,depth-1))return true}return false};pair=await look(h,1)}catch(e){}
+  pair?openOne(h):openSame(h)}
 /* 파일 하나만 열어 보정: 원본 = 연 순간의 내용(메모리 사본 · 저장해도 그대로), 저장 = 그 파일에 덮어쓰기 (처음 덮어쓸 때 브라우저 안에 백업) */
 async function openSingle(fh){
   if(!fh){if(!window.showOpenFilePicker){toast('이 브라우저는 파일 열기를 지원하지 않아요 · PC용 Edge 또는 Chrome을 쓰세요','warn',5000);return}
@@ -2021,11 +2036,11 @@ for(const k of['orig','hp']){const i=$(DIRI[k]),w=i.closest('.inp-wrap');
     if(!it||!it.getAsFileSystemHandle){toast('이 브라우저는 폴더 끌어다 놓기를 지원하지 않아요 · 오른쪽 버튼을 쓰세요','warn');return}
     const h=await it.getAsFileSystemHandle();if(!h||h.kind!=='directory'){toast('폴더를 끌어다 놓으세요','warn');return}
     L[k]=h;L.path[k]=await knownPath(k,h);i.value='';syncDirs();if(L.orig&&L.hp)toast('두 폴더가 준비됐어요 · 불러오기를 누르세요')})}
-$('#btnOpenFile').onclick=()=>openSingle();$('#btnOpenOne').onclick=()=>openOne();
+$('#btnOpenFile').onclick=()=>openSingle();$('#btnOpenOne').onclick=()=>openOne();$('#btnOpenDir').onclick=()=>openSame();
 /* 이미지 파일 하나를 창에 끌어다 놓아도 열림 (폴더 입력칸 위는 제외) */
 addEventListener('dragover',e=>{if(!e.target.closest||!e.target.closest('.inp-wrap,.dirbtn,input'))e.preventDefault()});
 addEventListener('drop',async e=>{if(e.target.closest&&e.target.closest('.inp-wrap,.dirbtn,input'))return;e.preventDefault();const it=[...(e.dataTransfer&&e.dataTransfer.items||[])].find(x=>x.kind==='file');if(!it||!it.getAsFileSystemHandle)return;
-  const h=await it.getAsFileSystemHandle();if(h&&h.kind==='file'&&/\.(tiff?|jpe?g|png|bmp)$/i.test(h.name))openSingle(h);else if(h&&h.kind==='directory')openOne(h);else if(h&&h.kind==='file')toast('TIF·JPG·PNG·BMP 이미지만 열 수 있어요','warn')});
+  const h=await it.getAsFileSystemHandle();if(h&&h.kind==='file'&&/\.(tiff?|jpe?g|png|bmp)$/i.test(h.name))openSingle(h);else if(h&&h.kind==='directory')dropDir(h);else if(h&&h.kind==='file')toast('TIF·JPG·PNG·BMP 이미지만 열 수 있어요','warn')});
 $('#btnOpen').onclick=()=>openLocal();$('#btnOpenProj').onclick=openProject;
 $('#srcSeg').onclick=e=>{const b=e.target.closest('[data-src]');if(b)setSrcTab(b.dataset.src)};
 $('#btnLogin').onclick=()=>{setLgMode('in');$('#mLogin').classList.add('show');setTimeout(()=>$('#lgId').focus(),50)};

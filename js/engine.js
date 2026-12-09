@@ -162,9 +162,9 @@
 
   /* ================================================================ 내 PC 폴더 */
   class LocalSource {
-    constructor(origDir, hpDir, rec) { this.kind = 'local'; this.o = origDir; this.h = hpDir; this.rec = rec; this.persistT = null; this.one = !!(rec && rec.one); }
+    constructor(origDir, hpDir, rec) { this.kind = 'local'; this.o = origDir; this.h = hpDir; this.rec = rec; this.persistT = null; this.one = !!(rec && rec.one); this.same = !!(rec && rec.same); }
     get label() { return { mode: 'local', orig_folder: this.o.name, hp_folder: this.one ? this.h.name + ' (한 폴더)' : this.h.name }; }
-    get title() { return this.one ? `${this.rec.origPath || this.o.name} (원본·보정본 자동 찾기)` : `${this.rec.origPath || this.o.name} → ${this.rec.hpPath || this.h.name}`; }
+    get title() { return this.same ? `${this.rec.hpPath || this.h.name} (폴더 하나만 보정 · 덮어쓰기)` : this.one ? `${this.rec.origPath || this.o.name} (원본·보정본 자동 찾기)` : `${this.rec.origPath || this.o.name} → ${this.rec.hpPath || this.h.name}`; }
     /* 상위 폴더 하나로 열기: 경로 중 '원본'·'보정본' 같은 이름의 폴더로 어느 쪽인지 가림
        예) 0001/원본/a.tif ↔ 0001/보정본/a.tif · 원본/0001/a.tif ↔ 보정본/0001/a.tif */
     static sideOf(seg) {
@@ -215,7 +215,8 @@
       if (this.one) {
         const r = await LocalSource.listOne(this.o); H = r.H; O = r.O; this.loose = r.loose;
         if (!H.size && !O.size) { const e = new Error(r.loose.length ? `'원본'·'보정본' 이름의 하위 폴더를 못 찾았어요 (이미지 ${r.loose.length}장은 어느 쪽인지 몰라 뺐어요) · 원본·보정본 폴더를 따로 정해 주세요` : '이 폴더와 하위 폴더에 이미지 파일이 없어요'); throw e; }
-      } else[H, O] = await Promise.all([LocalSource.list(this.h, this.o), LocalSource.list(this.o, this.h)]);
+      } else if (this.same) { H = O = await LocalSource.list(this.h); }
+      else[H, O] = await Promise.all([LocalSource.list(this.h, this.o), LocalSource.list(this.o, this.h)]);
       const stems = [...new Set([...H.keys(), ...O.keys()])].sort(pathcmp), st = this.rec.statuses || {};
       this.files = stems.map(s => {
         const h = H.get(s), o = O.get(s), name = (h || o).name;
@@ -228,7 +229,9 @@
       return resume;
     }
     file(n) { return this.by.get(n); }
-    async stat(name, side) { const f = this.file(name), file = await (side === 'hp' ? f.hpH : f.origH).getFile(); return file; }
+    async stat(name, side) {
+      if (this.same && side === 'orig') { try { const d = await this.backupDir(false); return await (await d.getFileHandle(bkName(this.file(name).hpName))).getFile(); } catch (e) { } }  /* 폴더 하나만 보정: 원본 = 처음 모습(백업), 백업 전이면 지금 파일 */
+      const f = this.file(name), file = await (side === 'hp' ? f.hpH : f.origH).getFile(); return file; }
     async ver(name, side) { const file = await this.stat(name, side); return file.lastModified + '_' + file.size; }
     async read(name, side) { const file = await this.stat(name, side); return { buf: await file.arrayBuffer(), ver: file.lastModified + '_' + file.size }; }
     /* 백업 위치: 브라우저 안 저장소. 파일을 직접 열어(file://) 그게 막혀 있으면 보정본 폴더 안 .scanqc 폴더 */
@@ -244,10 +247,12 @@
       const f = this.file(name), d = await this.backupDir(true), src = await f.hpH.getFile();
       const w = await (await d.getFileHandle(bkName(f.hpName), { create: true })).createWritable(); await w.write(src); await w.close();
     }
-    async writeOrig(name, bytes) { const f = this.file(name), w = await f.origH.createWritable(); await w.write(bytes); await w.close(); }
+    async writeOrig(name, bytes) {
+      if (this.same) { const f = this.file(name); if (!(await this.hasBackup(name))) await this.backup(name); const d = await this.backupDir(false), w = await (await d.getFileHandle(bkName(f.hpName))).createWritable(); await w.write(bytes); await w.close(); return; }
+      const f = this.file(name), w = await f.origH.createWritable(); await w.write(bytes); await w.close(); }
     async writeHP(name, bytes, status, log) {
       const f = this.file(name), target = f.target;
-      if (Engine.cfg.backup && f.hpH && !(await this.hasBackup(name))) { try { await this.backup(name); } catch (e) { console.warn('backup', e); } }
+      if ((Engine.cfg.backup || this.same) && f.hpH && !(await this.hasBackup(name))) { try { await this.backup(name); } catch (e) { console.warn('backup', e); } }
       const hd = (f.hpH && f.hpName === target) ? f.hpH : await LocalSource.fileAt(this.h, target, true);
       const w = await hd.createWritable(); await w.write(bytes); await w.close();
       f.hpH = hd; f.hpName = target;
