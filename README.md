@@ -62,7 +62,7 @@
 
 ## PC 설치형 (인터넷 없이)
 
-검수 화면 왼쪽 **PC 설치형 받기** 버튼으로 최신 PC판(`download/ScanQC_PC.zip`, 풀고 ScanQC.vbs 실행)을 내려받을 수 있어요. 이미 쓰는 PC는 `download/ScanQC_update.zip`(server.py·static/index.html)만 덮어쓰면 돼요. `ScanQC_Setup.exe` 는 예전 버전이라 화면에서 뺐어요 (NSIS로 다시 만들면 다시 연결).
+검수 화면 왼쪽 **PC 설치형 받기** 버튼으로 Windows용 설치 파일(`download/ScanQC_Setup.exe`, 최신 · 다시 실행하면 업데이트)을 내려받을 수 있어요. 설치 없이 쓰는 압축본은 `download/ScanQC_PC.zip`, 파일만 바꾸는 업데이트는 `download/ScanQC_update.zip`. 설치 파일은 `sh installer/build.sh` 로 다시 만들어요 (Go 필요).
 압축을 풀고 `ScanQC.vbs` 를 더블클릭하면 바탕화면에 아이콘이 생깁니다. 폴더 전체 경로가 그대로 보이고 인터넷이 없어도 동작해요.
 
 ## 서버 없이 바로 열기 · 고치면서 보기

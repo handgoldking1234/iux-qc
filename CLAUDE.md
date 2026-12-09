@@ -4,8 +4,8 @@
 원본 폴더와 보정본 폴더의 스캔 이미지를 한 장씩 비교·검수하고 크롭·회전·색 보정하는 도구의 웹 버전. 기록물 DB구축 현장의 기존 검수 도구를 대체.
 
 - 주소: https://qc.iux.kr / 관리자 `admin.html`
-- 설치형(Windows): `download/ScanQC_PC.zip` (최신 · 화면의 [PC 설치형 받기]가 이것을 받음) · 업데이트용 `download/ScanQC_update.zip` · `ScanQC_Setup.exe` 는 예전 버전(NSIS 재빌드 필요)
-- PC판 코드(server.py·static/index.html)는 zip 안에만 있음 → 고치면 두 zip 모두 다시 묶기
+- 설치형(Windows): `download/ScanQC_Setup.exe` (최신 · 화면의 [PC 설치형 받기]가 이것을 받음 · 다시 실행하면 업데이트, data 유지) · 압축본 `download/ScanQC_PC.zip` · 파일만 바꾸는 `download/ScanQC_update.zip`
+- PC판 코드(server.py·static/index.html)는 zip 안에만 있음 → 고치면 두 zip 다시 묶고 `sh installer/build.sh` 로 exe 다시 만들기 (Go 설치 파일 · %LOCALAPPDATA%\Programs\ScanQC 에 설치)
 
 ## 확정된 결정
 | 항목 | 결정 |
