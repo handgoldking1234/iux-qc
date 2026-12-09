@@ -796,17 +796,16 @@ a.btn{text-decoration:none}
   <p class="hint" id="bInfo" style="margin:0 0 14px;min-height:18px"></p>
   <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn btn-ghost" data-close>취소</button><button class="btn btn-green" id="bGo">적용해 두기</button></div>
 </div></div>
-<div class="modal-bg" id="mPc"><div class="modal" style="width:440px">
+<div class="modal-bg" id="mPc"><div class="modal" style="width:min(440px,92vw)">
   <h3>PC 설치형 ScanQC <button class="icon-btn" data-close data-i="x"></button></h3>
   <p class="hint" style="font-size:13px;margin:0 0 12px">Windows 10·11용 · 인터넷 없이 동작 · 폴더 전체 경로 표시 · 파이썬 포함(따로 설치할 것 없음)</p>
   <ol class="steps">
-    <li>아래 <b>설치 파일 받기</b>로 <b>ScanQC_Setup.exe</b> 내려받기 (약 20MB)</li>
-    <li>더블클릭해서 설치 → 바탕화면·시작 메뉴에 ScanQC 아이콘이 생겨요 (관리자 권한 필요 없음)</li>
+    <li>아래 <b>최신 버전 받기</b>로 <b>ScanQC_PC.zip</b> 내려받기 (약 34MB)</li>
+    <li>압축을 풀고 <b>ScanQC.vbs</b> 를 더블클릭 → 바탕화면에 ScanQC 아이콘이 생겨요 (설치·관리자 권한 필요 없음)</li>
     <li>처음 한 번 'Windows의 PC 보호' 창이 뜨면 <b>추가 정보 → 실행</b></li>
-    <li>지울 때는 시작 메뉴 <b>ScanQC 제거</b> 또는 Windows 설정 → 앱</li>
   </ol>
-  <p class="hint" style="margin:0 0 12px">설치 없이 쓰려면 <a href="https://github.com/handgoldking1234/iux-qc/raw/main/download/ScanQC_PC.zip" download style="color:var(--accentText)">압축 파일(zip)</a>을 받아 풀고 ScanQC.vbs 를 실행하세요.</p>
-  <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn btn-ghost" data-close>닫기</button><a class="btn btn-green" id="pcGo" href="https://github.com/handgoldking1234/iux-qc/raw/main/download/ScanQC_Setup.exe" download><span data-i="download" data-s="15"></span>설치 파일 받기</a></div>
+  <p class="hint" style="margin:0 0 12px"><b>이미 쓰고 있다면</b> <a href="https://github.com/handgoldking1234/iux-qc/raw/main/download/ScanQC_update.zip" download style="color:var(--accentText)">업데이트 파일(zip)</a>만 받아, ScanQC를 끈 뒤(문제해결\강제 종료.bat) 설치 폴더에 덮어쓰세요. 설정·검수 기록은 그대로 남아요.</p>
+  <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn btn-ghost" data-close>닫기</button><a class="btn btn-green" id="pcGo" href="https://github.com/handgoldking1234/iux-qc/raw/main/download/ScanQC_PC.zip" download><span data-i="download" data-s="15"></span>최신 버전 받기</a></div>
 </div></div>
 
 <div class="modal-bg lmodal" id="mLogin"><div class="modal">
