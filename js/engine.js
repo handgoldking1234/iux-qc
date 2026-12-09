@@ -12,6 +12,15 @@
   };
   const natcmp = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
   const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
+  /* 경로 순서: 한 폴더 안에서는 파일 먼저, 그다음 하위 폴더를 이름 순으로 (탐색기에서 폴더를 하나씩 들어가며 보는 순서) */
+  const pathcmp = (a, b) => {
+    const A = a.split('/'), B = b.split('/');
+    for (let i = 0; ; i++) {
+      const fa = i === A.length - 1, fb = i === B.length - 1;
+      if (fa !== fb) return fa ? -1 : 1;
+      const c = natcmp(A[i], B[i]); if (c || fa) return c;
+    }
+  };
   const stemOf = n => n.replace(/\.[^.]+$/, '').toLowerCase();
   const bkName = n => n.replace(/\//g, '__');  /* 백업은 한 폴더에: 하위 경로의 / 를 __ 로 */
   const MIME = { '.tif': 'image/tiff', '.tiff': 'image/tiff', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.bmp': 'image/bmp' };
@@ -207,7 +216,7 @@
         const r = await LocalSource.listOne(this.o); H = r.H; O = r.O; this.loose = r.loose;
         if (!H.size && !O.size) { const e = new Error(r.loose.length ? `'원본'·'보정본' 이름의 하위 폴더를 못 찾았어요 (이미지 ${r.loose.length}장은 어느 쪽인지 몰라 뺐어요) · 원본·보정본 폴더를 따로 정해 주세요` : '이 폴더와 하위 폴더에 이미지 파일이 없어요'); throw e; }
       } else[H, O] = await Promise.all([LocalSource.list(this.h, this.o), LocalSource.list(this.o, this.h)]);
-      const stems = [...new Set([...H.keys(), ...O.keys()])].sort(natcmp), st = this.rec.statuses || {};
+      const stems = [...new Set([...H.keys(), ...O.keys()])].sort(pathcmp), st = this.rec.statuses || {};
       this.files = stems.map(s => {
         const h = H.get(s), o = O.get(s), name = (h || o).name;
         return new FileRec({ name, stem: s, hpName: h ? h.name : null, hpTo: !h && o && o.hpTo || null, origName: o ? o.name : null, hpH: h ? h.h : null, origH: o ? o.h : null, status: st[name] || '' });

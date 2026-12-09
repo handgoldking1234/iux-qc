@@ -1669,6 +1669,8 @@ async function go(i){
     stageC.key=null;resultC.key=null;
     vO.setSrc(imgO,false);renderRight('reset');renderLeft();
     if(S.edits.pre&&S.edits.base==='orig'){const p=S.edits.pre;api.post('/api/analyze',{name:f.name,pre:p}).then(fx=>{if(S.cur&&S.cur.name===f.name){S.cur.fix={key:JSON.stringify(p),an:fx.an};renderQC()}}).catch(()=>{})}
+    {const dirOf=n=>{const r=Engine.src.file(n),k=(r&&r.stem)||n;return k.includes('/')?k.slice(0,k.lastIndexOf('/')):''};  /* 다음 하위 폴더로 넘어가면 알려 줌 */
+     if(prev>=0&&prev===i-1&&S.files[prev]){const d=dirOf(f.name);if(d!==dirOf(S.files[prev].name))toast(`${d?`'${d}' 폴더`:'맨 위 폴더'}로 넘어왔어요`,'ok',2200)}}
     renderHead();renderQC();syncUI();renderPlayer();updateRow(i);updateStats();
     $('#welcome').style.display='none';$('#app').classList.add('loaded');if(!S.origEdit)placeTools();
     {const t=S.stick==null||S.stick==='crop'?'rsel':S.stick;  /* 기본은 사각형 선택 · 한번 고른 도구는 다음 파일에서도 그대로 (크롭은 파일마다 새로 — 사각형 선택으로) */
