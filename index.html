@@ -777,7 +777,7 @@ a.btn{text-decoration:none}
   <h3>설정 <button class="icon-btn" data-close data-i="x"></button></h3>
   <div class="set-row"><div>다음 장 열 때 자동 맞춤<small>끔: 보정본 그대로 · 방향만 맞춤: 자르지 않고 방향만 바로(라벨 번호·본문 글자) · 작업 따라 배우기: 작업자가 직접 자른 만큼을 배워서 다음 장도 그만큼 (이 PC 안에서만 학습)</small></div><select class="inp" id="sAutoNext"><option value="hp">끔</option><option value="auto">방향만 맞춤</option><option value="learn">작업 따라 배우기</option></select></div>
   <div class="set-row"><div>라벨 번호로 방향 맞춤<small>오른쪽 아래 4자리 라벨 번호가 정면으로 보이게 90° 단위 회전</small></div><select class="inp" id="sLabel"><option value="0">끔</option><option value="1">켬</option></select></div>
-  <div class="set-row"><div>본문 글자로 방향 맞춤<small>본문 글자를 보고 90°·180°·270° 로 돌아간 장을 바로 세움 · 라벨 번호가 있으면 라벨이 먼저 · 판단이 어려운 장은 그대로 둠</small></div><select class="inp" id="sText"><option value="0">끔</option><option value="1">켬</option></select></div>
+  <div class="set-row"><div>본문 글자로 방향 맞춤<small>본문 글자를 보고 90°·180°·270° 로 돌아간 장을 바로 세움 · 본문으로 판단되면 본문이 먼저 · 안 되면 라벨 번호 · 둘 다 어려운 장은 그대로 둠</small></div><select class="inp" id="sText"><option value="0">끔</option><option value="1">켬</option></select></div>
   <div class="set-row"><div>학습 (이 PC 안에서만)<small>[학습하기]: 지금 폴더의 원본↔보정본 짝(최대 40장)을 비교해 사람이 자른 만큼을 배움 · 작업하며 직접 자른 장도 계속 배움<br><span id="sLearnTxt">—</span></small></div><div style="display:flex;gap:6px;flex:none"><button class="btn btn-green btn-sm" id="sLearnRun">학습하기</button><button class="btn btn-dark btn-sm" id="sLearnReset">초기화</button></div></div>
   <div class="set-row feat-row"><div>기능 보이기·숨기기<small>쓰지 않는 기능은 꺼 두면 화면에서 사라지고 단축키도 막혀요</small><div class="feats" id="sFeats"></div></div></div>
   <div class="set-row"><div>원본·보정본 이미지 위치<small>가운데로 붙이기: 두 이미지를 가운데로 모아 나란히 · 각 화면 가운데: 화면마다 가운데</small></div><select class="inp" id="sVAlign"><option value="inner">가운데로 붙이기</option><option value="center">각 화면 가운데</option></select></div>
@@ -802,7 +802,7 @@ a.btn{text-decoration:none}
   <h3>PC 설치형 ScanQC <button class="icon-btn" data-close data-i="x"></button></h3>
   <p class="hint" style="font-size:13px;margin:0 0 12px">Windows 10·11용 · 인터넷 없이 동작 · 폴더 전체 경로 표시 · 파이썬 포함(따로 설치할 것 없음)</p>
   <ol class="steps">
-    <li>아래 <b>설치 파일 받기</b>로 <b>ScanQC_Setup.exe</b> 내려받기 (약 40MB · 최신 버전 1.2.0)</li>
+    <li>아래 <b>설치 파일 받기</b>로 <b>ScanQC_Setup.exe</b> 내려받기 (약 40MB · 최신 버전 1.2.1)</li>
     <li>더블클릭 → <b>확인</b> 하면 설치하고 바로 실행돼요. 바탕화면·시작 메뉴에 ScanQC 아이콘이 생겨요 (관리자 권한 필요 없음)</li>
     <li>처음 한 번 'Windows의 PC 보호' 창이 뜨면 <b>추가 정보 → 실행</b></li>
     <li><b>이미 쓰고 있다면</b> 새 설치 파일을 그냥 실행하면 업데이트돼요. 설정·검수 기록은 그대로 남아요</li>
@@ -1444,8 +1444,8 @@ function autoCropFrom(an,mode){const a=an.auto;
 function autoEdits(side){const inf=S.cur&&S.cur.info[side];if(!inf)return null;const e=defaultEdits(side);
   if(side==='orig'){const p=preOf();if(p){e.pre=clone(p);return e}}
   // 라벨 번호가 정면으로 보이게 90° 단위로 돌림 (기울기는 건드리지 않음)
-  // 라벨을 못 찾았으면 본문 글자 방향으로 (켜 둔 경우)
-  const lab=S.cfg.label_rot!==false&&inf.label?inf.label.rot:null,r=(lab!=null?lab:(S.cfg.text_rot&&inf.trot?inf.trot.rot:0))||0;e.rot=r;
+  // 본문 글자 방향이 먼저 (날짜·숫자가 많은 문서는 라벨 번호를 잘못 찾기 쉬움) · 본문으로 판단 못 하면 라벨 번호로
+  const txt=S.cfg.text_rot&&inf.trot?inf.trot.rot:null,r=(txt!=null?txt:(S.cfg.label_rot!==false&&inf.label&&inf.label.rot))||0;e.rot=r;
   // 원본에서 자동으로 잘라내는 기능은 없앰 (회전만) · 자르기는 사람이 직접 또는 '작업 따라 배우기'로만
   let t={l:0,t:0,r:0,b:0},W=inf.meta.w,H=inf.meta.h;
   if(r===90){t={l:t.b,t:t.l,r:t.t,b:t.r};[W,H]=[H,W]}else if(r===180)t={l:t.r,t:t.b,r:t.l,b:t.t};else if(r===270){t={l:t.t,t:t.r,r:t.b,b:t.l};[W,H]=[H,W]}

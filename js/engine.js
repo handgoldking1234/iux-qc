@@ -538,7 +538,7 @@
       for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (!b[i]) continue;
         const n = b[i - W - 1] + b[i - W] + b[i - W + 1] + b[i - 1] + 1 + b[i + 1] + b[i + W - 1] + b[i + W] + b[i + W + 1]; if (n >= 3) c[i] = 1 }
       // 표·밑줄 같은 긴 선 지우기 (가늘고 길게 이어진 것, 끊긴 2px 까지 이어서 봄)
-      const L = Math.max(20, Math.floor(0.04 * M)), thin = Math.max(4, Math.round(4 * K)), out = new Uint8Array(c);
+      const L = Math.max(20, Math.floor(0.028 * M)), thin = Math.max(4, Math.round(4 * K)), out = new Uint8Array(c);
       for (const T of [false, true]) {
         const x = T ? tr(c, W, H) : c, w = T ? H : W, h = T ? W : H;
         const vt = tr(runs(tr(x, w, h), h, w), h, w), th = new Uint8Array(w * h); for (let i = 0; i < th.length; i++) th[i] = x[i] && vt[i] <= thin ? 1 : 0;
@@ -556,18 +556,18 @@
     if (total(c) < 300 || dn > 0.66) return null;
     // ① 글줄 방향
     const ct = tr(c, W, H); let dir = 0;
-    for (const T0 of [3, 5, 7, 10]) { const T = Math.max(2, Math.round(T0 * K)); dir += Math.log((close(c, W, H, T)[1] + 1) / (close(ct, H, W, T)[1] + 1)) }
-    dir /= 4; if (Math.abs(dir) < 0.12) return null;
+    for (const T0 of [4, 8]) { const T = Math.max(2, Math.round(T0 * K)); dir += Math.log((close(c, W, H, T)[1] + 1) / (close(ct, H, W, T)[1] + 1)) }
+    dir /= 2; if (Math.abs(dir) < 0.12) return null;
     // ② 위아래: 세로 띠 8개로 나눠 글줄을 찾고, 긴 획 둘레의 잉크를 비교
     const updown = (cc, w, h) => {
     const s = close(cc, w, h, Math.max(3, Math.round(7 * K)))[0], ns = 8, sw = Math.max(1, Math.floor(w / ns));
     let lr = 0, tb = 0, nl = 0, nt = 0;
     for (let i = 0; i < ns; i++) {
-      const x0 = i * sw, x1 = i === ns - 1 ? w : (i + 1) * sw;
+      const x0 = i * sw, x1 = i === ns - 1 ? w : (i + 1) * sw, rowOn = new Uint8Array(h), need = Math.max(3, 0.03 * (x1 - x0));
+      for (let y = 0; y < h; y++) { let n = 0; for (let x = x0; x < x1; x++) n += s[y * w + x]; if (n > need) rowOn[y] = 1 }   // 세로 선이 남아 있어도 글줄이 붙지 않게: 잉크가 조금뿐인 행은 빈 행
       for (let y = 0; y < h;) {
-        let any = 0; for (let x = x0; x < x1; x++) if (s[y * w + x]) { any = 1; break }
-        if (!any) { y++; continue }
-        let y1 = y; for (; y1 < h; y1++) { let a2 = 0; for (let x = x0; x < x1; x++) if (s[y1 * w + x]) { a2 = 1; break } if (!a2) break }
+        if (!rowOn[y]) { y++; continue }
+        let y1 = y; while (y1 < h && rowOn[y1]) y1++;
         const y0 = y, hh = y1 - y0; y = y1;
         if (hh < 5 * K || hh > 45 * K) continue;
         let a0 = -1, a1 = -1; const cs = new Int32Array(x1 - x0);
@@ -578,7 +578,8 @@
         for (let yy = y0; yy < y1; yy++) { let run = 0, best = 0, n = 0; for (let x = a0; x < a1; x++) { if (cc[yy * w + x]) { n++; run++; if (run > best) best = run } else run = 0 } rs[yy - y0] = n; if (best >= .6 * hh) wide[yy - y0] = 1 }
         const col = x => cs[a0 - x0 + x];
         for (let x = 0; x < ww;) { if (!tall[x]) { x++; continue } let z = x; while (z < ww && tall[z]) z++;
-          if (x - r >= 0 && z + r <= ww) { let Lk = 0, Rk = 0; for (let t = x - r; t < x; t++) Lk += col(t); for (let t = z; t < z + r; t++) Rk += col(t); lr += (Lk - Rk) / Math.max(1, Lk + Rk); nl++ } x = z }
+          let thru = 0; if (y0 > 0 && y1 < h) for (let t = x; t < z; t++) if (cc[(y0 - 1) * w + a0 + t] && cc[y1 * w + a0 + t]) { thru = 1; break }   // 글줄 위아래로 뚫고 지나가는 세로선(표 선)은 빼고
+          if (!thru && x - r >= 0 && z + r <= ww) { let Lk = 0, Rk = 0; for (let t = x - r; t < x; t++) Lk += col(t); for (let t = z; t < z + r; t++) Rk += col(t); lr += (Lk - Rk) / Math.max(1, Lk + Rk); nl++ } x = z }
         for (let yy = 0; yy < hh;) { if (!wide[yy]) { yy++; continue } let z = yy; while (z < hh && wide[z]) z++;
           let U = 0, D = 0; for (let t = Math.max(0, yy - r); t < yy; t++) U += rs[t]; for (let t = z; t < Math.min(hh, z + r); t++) D += rs[t]; tb += (U - D) / Math.max(1, U + D); nt++; yy = z }
       }
@@ -586,7 +587,7 @@
       return [lr / Math.max(1, nl) + .5 * tb / Math.max(1, nt), nl];
     };
     const k0 = dir > 0 ? 0 : 90, rc = rotCW(c, W, H), [sc, nl] = k0 ? updown(rc, H, W) : updown(c, W, H), n2 = (k0 ? updown(c, W, H) : updown(rc, H, W))[1];   // n2: 반대 글줄 방향으로 봤을 때의 획 수
-    if (nl < 30 || !(nl >= 2.5 * n2 || (Math.abs(dir) >= 0.45 && nl >= 1.8 * n2))) return null;                                // 글줄 방향이 확실하지 않음 (획이 한쪽 방향에서만 많이 잡혀야 함)
+    if (nl < 15 || !(nl >= 2.5 * n2 || (Math.abs(dir) >= 0.45 && nl >= 1.4 * n2))) return null;                                // 글줄 방향이 확실하지 않음 (획이 한쪽 방향에서만 많이 잡혀야 함)
     if (Math.abs(sc) < (dn <= 0.6 ? 0.08 : 0.15)) return null;              // 흐릿한 글씨는 더 확실할 때만
     return { rot: sc > 0 ? k0 : (k0 + 180) % 360, score: +sc.toFixed(3), dir: +dir.toFixed(2), n: nl };
   }
@@ -669,7 +670,7 @@
       for (const side of ['hp', 'orig']) if (f.has(side)) {
         const d = await ds[side], an = await this.analysis(name, side, d);
         out[side] = { meta: d.meta, pw: d.prev.width, ph: d.prev.height, an, v: d.ver, trim: trimFrom(d.edges, trimMax(this.cfg, d.meta)), label: d.label === undefined ? (d.label = labelRot(d.gray)) : d.label,
-          trot: this.cfg.text_rot ? (d.trot === undefined ? (d.trot = (() => { try { const g = d.gray16 || (Math.max(d.prev.width, d.prev.height) > 1000 ? grayOf(d.prev, 1600) : null); return (g && Math.max(g.w, g.h) > 1000 && textRot(g)) || textRot(d.gray) } catch (e) { return null } })()) : d.trot) : null };   // 본문 글자 방향 (켠 경우만 계산)
+          trot: this.cfg.text_rot && (side === 'orig' || !f.has('orig')) ? (d.trot === undefined ? (d.trot = (() => { try { return textRot(d.gray16 || d.gray) } catch (e) { return null } finally { d.gray16 = null } })()) : d.trot) : null };   // 본문 글자 방향: 켠 경우만 · 원본 쪽만(없으면 보정본) · 긴 변 1600 흑백으로 한 번
       }
       out.qc = Analyze.qc(out.hp, out.orig, this.cfg);
       out.status = f.status; out.backup = await this.src.hasBackup(name);
