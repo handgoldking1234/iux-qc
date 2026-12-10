@@ -4,7 +4,7 @@
    - 사용 통계: 폴더·파일 이름과 처리 건수만 기록 (관리자 페이지에서 확인) */
 (function () {
   'use strict';
-  const CFG_DEF = { preview: 1200, auto_mode: 'balance', margin_mm: 10, skew_warn: 0.3, backup: true, prefetch: 2, on_load: 'hp', trim_px: 2, trim_unit: 'mm', label_rot: false, auto_sec: 3, cfgv: 5 };
+  const CFG_DEF = { preview: 1200, auto_mode: 'balance', margin_mm: 10, skew_warn: 0.3, backup: true, prefetch: 2, on_load: 'hp', trim_px: 2, trim_unit: 'mm', label_rot: false, text_rot: false, auto_sec: 3, cfgv: 5 };
   const LS = {
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } },
@@ -396,8 +396,8 @@
     return out;
   }
   function fit(src, max) { const s = Math.min(1, max / Math.max(src.width, src.height)); return s >= 1 ? src : shrinkTo(src, Math.max(1, Math.round(src.width * s)), Math.max(1, Math.round(src.height * s))); }
-  function grayOf(cv) {
-    const s = Math.min(1, 1000 / Math.max(cv.width, cv.height)), g = s < 1 ? shrinkTo(cv, Math.max(1, Math.round(cv.width * s)), Math.max(1, Math.round(cv.height * s))) : cv;
+  function grayOf(cv, max) {
+    const s = Math.min(1, (max || 1000) / Math.max(cv.width, cv.height)), g = s < 1 ? shrinkTo(cv, Math.max(1, Math.round(cv.width * s)), Math.max(1, Math.round(cv.height * s))) : cv;
     const d = g.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, g.width, g.height).data, out = new Uint8Array(g.width * g.height);
     for (let i = 0, j = 0; i < out.length; i++, j += 4) out[i] = (d[j] * 19595 + d[j + 1] * 38470 + d[j + 2] * 7471 + 0x8000) >> 16;
     return { g: out, w: g.width, h: g.height };
@@ -493,6 +493,103 @@
     const cand = Object.entries(res).filter(([, v]) => v >= 5).map(([k, v]) => [v + (k === 'br' ? 0.5 : 0), k]).sort((a, b) => b[0] - a[0]);
     return cand.length ? { rot: ROT[cand[0][1]], found: Object.keys(res).sort() } : null;
   }
+  /* 본문 글자(한글 획 모양) 기준으로 바로 보이게 돌릴 각도(시계 방향 0·90·180·270). 판단이 어려우면 null. server.py text_rot 와 같음
+     ① 글줄 방향: 가로로 빈칸을 메울 때와 세로로 메울 때 늘어나는 양 비교 (글자는 글줄 방향으로 촘촘)
+     ② 위아래: 한글은 긴 세로획(ㅏㅓㅣ…)이 글자 오른쪽에, 긴 가로획(ㅗㅜㅡ·받침) 위쪽에 자음이 있음 → 획 왼쪽·위쪽에 잉크가 더 많으면 바른 방향 */
+  function textRot(G) {
+    if (!G || !G.g) return null;
+    const inf = {}; let r = textRot1(G, inf);
+    if (!r && inf.dens < 0.45) {   // 획이 자잘하게 끊긴 그림(모니터 사진·망점 인쇄)만 살짝 뭉개서 한 번 더 (작은 글씨를 뭉개면 오히려 틀림)
+      const { g, w, h } = G, o = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++) { const y0 = Math.max(0, y - 1) * w, y1 = y * w, y2 = Math.min(h - 1, y + 1) * w;
+        for (let x = 0; x < w; x++) { const a = Math.max(0, x - 1), b = Math.min(w - 1, x + 1); o[y1 + x] = ((g[y0 + a] + g[y0 + x] + g[y0 + b] + g[y1 + a] + g[y1 + x] + g[y1 + b] + g[y2 + a] + g[y2 + x] + g[y2 + b] + 4) / 9) | 0 } }
+      r = textRot1({ g: o, w, h }, inf);
+    }
+    return r;
+  }
+  function textRot1(G, inf) {
+    const g = G.g, W = G.w, H = G.h, M = Math.max(W, H), K = M / 1000, N = W * H;
+    if (M < 300) return null;
+    // 배경 밝기 지도: 칸마다 밝은 쪽 90% 값 → 둘레 3×3 최대 → 부드럽게 늘림
+    const B = Math.max(8, Math.round(16 * K)), by = Math.ceil(H / B), bx = Math.ceil(W / B), p = new Float32Array(by * bx), hist = new Int32Array(256);
+    for (let j = 0; j < by; j++) for (let i = 0; i < bx; i++) {
+      hist.fill(0); let n = 0;
+      for (let y = j * B, ye = y + B; y < ye; y++) { const yy = Math.min(H - 1, y) * W; for (let x = i * B, xe = x + B; x < xe; x++) { hist[g[yy + Math.min(W - 1, x)]]++; n++ } }
+      let acc = 0, v = 255; const need = n * 0.1; for (; v > 0; v--) { acc += hist[v]; if (acc >= need) break } p[j * bx + i] = v;
+    }
+    const m = new Float32Array(by * bx);
+    for (let j = 0; j < by; j++) for (let i = 0; i < bx; i++) { let v = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const q = p[Math.min(by - 1, Math.max(0, j + dj)) * bx + Math.min(bx - 1, Math.max(0, i + di))]; if (q > v) v = q } m[j * bx + i] = v }
+    const d = new Float32Array(N), dh = new Int32Array(256);
+    for (let y = 0; y < H; y++) { const fy = Math.min(by - 1, Math.max(0, (y + .5) / B - .5)), y0 = fy | 0, y1 = Math.min(by - 1, y0 + 1), ty = fy - y0;
+      for (let x = 0; x < W; x++) { const fx = Math.min(bx - 1, Math.max(0, (x + .5) / B - .5)), x0 = fx | 0, x1 = Math.min(bx - 1, x0 + 1), tx = fx - x0;
+        const bg = (m[y0 * bx + x0] * (1 - tx) + m[y0 * bx + x1] * tx) * (1 - ty) + (m[y1 * bx + x0] * (1 - tx) + m[y1 * bx + x1] * tx) * ty, v = bg - g[y * W + x];
+        d[y * W + x] = v; dh[Math.max(0, Math.min(255, Math.round(v)))]++ } }
+    let p995 = 255; { let acc = 0; const need = N * 0.005; for (; p995 > 0; p995--) { acc += dh[p995]; if (acc >= need) break } }
+    // 도우미: 가로 연속 길이 · 가로 빈칸 메우기 · 전치 · 시계 방향 90°
+    const runs = (b, w, h) => { const o = new Int32Array(w * h); for (let y = 0; y < h; y++) { const r = y * w; for (let x = 0; x < w;) { if (!b[r + x]) { x++; continue } let e = x; while (e < w && b[r + e]) e++; for (let t = x; t < e; t++) o[r + t] = e - x; x = e } } return o };
+    const close = (b, w, h, gap) => { const o = new Uint8Array(b); let fill = 0; for (let y = 0; y < h; y++) { const r = y * w; let last = -1; for (let x = 0; x < w; x++) if (b[r + x]) { if (last >= 0 && x - last - 1 <= gap && x - last > 1) { for (let t = last + 1; t < x; t++) o[r + t] = 1; fill += x - last - 1 } last = x } } return [o, fill] };
+    const tr = (b, w, h) => { const o = new b.constructor(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o[x * h + y] = b[y * w + x]; return o };   // 결과: 폭 h, 높이 w
+    const rotCW = (b, w, h) => { const o = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o[x * h + (h - 1 - y)] = b[y * w + x]; return o };   // 결과: 폭 h, 높이 w
+    const ink = f => {
+      const thr = Math.max(18, f * p995), b = new Uint8Array(N), e = Math.floor(0.015 * M);
+      for (let y = e; y < H - e; y++) for (let x = e; x < W - e; x++) if (d[y * W + x] > thr) b[y * W + x] = 1;
+      // 점 잡티 지우기: 둘레 3×3 에 잉크 3개 미만
+      const c = new Uint8Array(N);
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (!b[i]) continue;
+        const n = b[i - W - 1] + b[i - W] + b[i - W + 1] + b[i - 1] + 1 + b[i + 1] + b[i + W - 1] + b[i + W] + b[i + W + 1]; if (n >= 3) c[i] = 1 }
+      // 표·밑줄 같은 긴 선 지우기 (가늘고 길게 이어진 것, 끊긴 2px 까지 이어서 봄)
+      const L = Math.max(20, Math.floor(0.04 * M)), thin = Math.max(4, Math.round(4 * K)), out = new Uint8Array(c);
+      for (const T of [false, true]) {
+        const x = T ? tr(c, W, H) : c, w = T ? H : W, h = T ? W : H;
+        const vt = tr(runs(tr(x, w, h), h, w), h, w), th = new Uint8Array(w * h); for (let i = 0; i < th.length; i++) th[i] = x[i] && vt[i] <= thin ? 1 : 0;
+        const cl = close(th, w, h, 2)[0], rl = runs(cl, w, h), line = new Uint8Array(w * h);
+        for (let i = 0; i < line.length; i++) if (cl[i] && rl[i] >= L) { line[i] = 1; const y = (i / w) | 0; line[(y > 0 ? i - w : i + (h - 1) * w)] = 1; line[(y < h - 1 ? i + w : i - (h - 1) * w)] = 1 }
+        const ln = T ? tr(line, w, h) : line; for (let i = 0; i < N; i++) if (ln[i]) out[i] = 0;
+      }
+      return out;
+    };
+    const total = b => { let s = 0; for (let i = 0; i < b.length; i++) s += b[i]; return s };
+    const dens = c => { const T = Math.max(3, Math.round(7 * K)), a = close(c, W, H, T)[0], ct = tr(c, W, H), v = tr(close(ct, H, W, T)[0], H, W); let s = 0; for (let i = 0; i < N; i++) if (a[i] || v[i]) s++; return total(c) / Math.max(1, s) };
+    let c = ink(0.35), dn = dens(c);
+    for (const f of [0.5, 0.65]) { if (dn <= 0.6) break; c = ink(f); dn = dens(c) }   // 글자가 뭉개졌으면 진한 부분만 써서 획을 가늘게
+    inf.dens = dn;
+    if (total(c) < 300 || dn > 0.66) return null;
+    // ① 글줄 방향
+    const ct = tr(c, W, H); let dir = 0;
+    for (const T0 of [3, 5, 7, 10]) { const T = Math.max(2, Math.round(T0 * K)); dir += Math.log((close(c, W, H, T)[1] + 1) / (close(ct, H, W, T)[1] + 1)) }
+    dir /= 4; if (Math.abs(dir) < 0.12) return null;
+    // ② 위아래: 세로 띠 8개로 나눠 글줄을 찾고, 긴 획 둘레의 잉크를 비교
+    const updown = (cc, w, h) => {
+    const s = close(cc, w, h, Math.max(3, Math.round(7 * K)))[0], ns = 8, sw = Math.max(1, Math.floor(w / ns));
+    let lr = 0, tb = 0, nl = 0, nt = 0;
+    for (let i = 0; i < ns; i++) {
+      const x0 = i * sw, x1 = i === ns - 1 ? w : (i + 1) * sw;
+      for (let y = 0; y < h;) {
+        let any = 0; for (let x = x0; x < x1; x++) if (s[y * w + x]) { any = 1; break }
+        if (!any) { y++; continue }
+        let y1 = y; for (; y1 < h; y1++) { let a2 = 0; for (let x = x0; x < x1; x++) if (s[y1 * w + x]) { a2 = 1; break } if (!a2) break }
+        const y0 = y, hh = y1 - y0; y = y1;
+        if (hh < 5 * K || hh > 45 * K) continue;
+        let a0 = -1, a1 = -1; const cs = new Int32Array(x1 - x0);
+        for (let x = x0; x < x1; x++) { let n = 0; for (let yy = y0; yy < y1; yy++) n += cc[yy * w + x]; cs[x - x0] = n; if (n) { if (a0 < 0) a0 = x; a1 = x + 1 } }
+        if (a0 < 0 || a1 - a0 < 2.5 * hh) continue;
+        const ww = a1 - a0, r = Math.max(2, Math.round(.35 * hh)), tall = new Uint8Array(ww), wide = new Uint8Array(hh), rs = new Int32Array(hh);
+        for (let x = a0; x < a1; x++) { let run = 0, best = 0; for (let yy = y0; yy < y1; yy++) { if (cc[yy * w + x]) { run++; if (run > best) best = run } else run = 0 } if (best >= .55 * hh) tall[x - a0] = 1 }
+        for (let yy = y0; yy < y1; yy++) { let run = 0, best = 0, n = 0; for (let x = a0; x < a1; x++) { if (cc[yy * w + x]) { n++; run++; if (run > best) best = run } else run = 0 } rs[yy - y0] = n; if (best >= .6 * hh) wide[yy - y0] = 1 }
+        const col = x => cs[a0 - x0 + x];
+        for (let x = 0; x < ww;) { if (!tall[x]) { x++; continue } let z = x; while (z < ww && tall[z]) z++;
+          if (x - r >= 0 && z + r <= ww) { let Lk = 0, Rk = 0; for (let t = x - r; t < x; t++) Lk += col(t); for (let t = z; t < z + r; t++) Rk += col(t); lr += (Lk - Rk) / Math.max(1, Lk + Rk); nl++ } x = z }
+        for (let yy = 0; yy < hh;) { if (!wide[yy]) { yy++; continue } let z = yy; while (z < hh && wide[z]) z++;
+          let U = 0, D = 0; for (let t = Math.max(0, yy - r); t < yy; t++) U += rs[t]; for (let t = z; t < Math.min(hh, z + r); t++) D += rs[t]; tb += (U - D) / Math.max(1, U + D); nt++; yy = z }
+      }
+    }
+      return [lr / Math.max(1, nl) + .5 * tb / Math.max(1, nt), nl];
+    };
+    const k0 = dir > 0 ? 0 : 90, rc = rotCW(c, W, H), [sc, nl] = k0 ? updown(rc, H, W) : updown(c, W, H), n2 = (k0 ? updown(c, W, H) : updown(rc, H, W))[1];   // n2: 반대 글줄 방향으로 봤을 때의 획 수
+    if (nl < 30 || !(nl >= 2.5 * n2 || (Math.abs(dir) >= 0.45 && nl >= 1.8 * n2))) return null;                                // 글줄 방향이 확실하지 않음 (획이 한쪽 방향에서만 많이 잡혀야 함)
+    if (Math.abs(sc) < (dn <= 0.6 ? 0.08 : 0.15)) return null;              // 흐릿한 글씨는 더 확실할 때만
+    return { rot: sc > 0 ? k0 : (k0 + 180) % 360, score: +sc.toFixed(3), dir: +dir.toFixed(2), n: nl };
+  }
   function trimMax(cfg, meta) {
     const v = +cfg.trim_px || 0; if (cfg.trim_unit !== 'mm') return v;
     const dpi = (meta && meta.dpi && +meta.dpi[0]) || 300; return Math.round(v * dpi / 25.4);
@@ -508,9 +605,10 @@
     cfg: (c => { if ((c.cfgv || 0) < 2) Object.assign(c, { trim_px: 2, trim_unit: 'mm' }); if ((c.cfgv || 0) < 3) Object.assign(c, { on_load: 'hp', label_rot: false, cfgv: 3 }); if ((c.cfgv || 0) < 4) Object.assign(c, { prefetch: Math.max(2, +c.prefetch || 0), cfgv: 4 }); if ((c.cfgv || 0) < 5) Object.assign(c, { preview: (+c.preview || 2400) === 2400 ? 1200 : c.preview, cfgv: 5 }); return c })(Object.assign({}, CFG_DEF, LS.get('scanqc:cfg', {}))),
     src: null, dec: new Map(), an: new Map(), jobs: new Map(), pending: 0,
     render: null, isDefault: null, colorDefault: null,   // index.html 의 보정 함수(화면과 똑같은 결과)
-    LS, IDB, Cloud, Usage, LocalSource, CloudSource, FileRec,
+    LS, IDB, Cloud, Usage, LocalSource, CloudSource, FileRec, textRot,
 
     setCfg(b) {
+      if ('text_rot' in b) this.dec.clear();   // 켜면 조금 더 큰 흑백 그림이 필요해 다시 읽음
       for (const k of Object.keys(CFG_DEF)) if (k in b) this.cfg[k] = b[k];
       const keep = {}; for (const k of Object.keys(CFG_DEF)) keep[k] = this.cfg[k]; LS.set('scanqc:cfg', keep);
       return this.cfg;
@@ -533,19 +631,19 @@
         let p = cache.get(key);
         if (!p) {
           p = (async () => {
-            const pmax = +this.cfg.preview || 2400, r = await src.read(name, side), d = await Codec.decode(r.buf, name, { prevMax: pmax, keep });
-            let full = null, fullData = null, prev, edges;
+            const pmax = +this.cfg.preview || 2400, tr = !!this.cfg.text_rot, r = await src.read(name, side), d = await Codec.decode(r.buf, name, { prevMax: tr ? Math.max(pmax, 1600) : pmax, keep });   // 본문 글자 방향을 보려면 긴 변 1600 흑백이 필요
+            let full = null, fullData = null, prev, edges, gray16 = null;
             if (d.edges) {  // TIFF: 작업 스레드에서 미리보기·가장자리까지 끝냄 → 화면 스레드는 작은 그림만 다룸
-              if (d.prev) { const pc = mk(d.prev.w, d.prev.h); pc.getContext('2d').putImageData(new ImageData(d.prev.data, d.prev.w, d.prev.h), 0, 0); prev = fit(pc, pmax); }
-              else { const pc = mk(d.meta.w, d.meta.h); pc.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(d.rgba, d.meta.w, d.meta.h), 0, 0); prev = fit(pc, pmax); if (prev === pc) full = pc; }
+              if (d.prev) { const pc = mk(d.prev.w, d.prev.h); pc.getContext('2d').putImageData(new ImageData(d.prev.data, d.prev.w, d.prev.h), 0, 0); if (tr) gray16 = grayOf(pc, 1600); prev = fit(pc, pmax); }
+              else { const pc = mk(d.meta.w, d.meta.h); pc.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(d.rgba, d.meta.w, d.meta.h), 0, 0); if (tr) gray16 = grayOf(pc, 1600); prev = fit(pc, pmax); if (prev === pc) full = pc; }
               edges = d.edges; if (d.rgba && !full) fullData = new ImageData(d.rgba, d.meta.w, d.meta.h);
             } else {
               full = mk(d.meta.w, d.meta.h); const x = full.getContext('2d', { willReadFrequently: true });
               if (d.rgba) x.putImageData(new ImageData(d.rgba, d.meta.w, d.meta.h), 0, 0);
               else { x.fillStyle = '#fff'; x.fillRect(0, 0, full.width, full.height); x.drawImage(d.bitmap, 0, 0); d.bitmap.close && d.bitmap.close(); }
-              prev = fit(full, pmax); edges = edgeStats(full);
+              if (tr) gray16 = grayOf(full, 1600); prev = fit(full, pmax); edges = edgeStats(full);
             }
-            const e = { key, meta: d.meta, full, fullData, prev, gray: grayOf(prev), ver, edges };
+            const e = { key, meta: d.meta, full, fullData, prev, gray: grayOf(prev), gray16, ver, edges };
             if (keep) this.keepFull(e); else { e.full = null; e.fullData = null; }
             return e;
           })();
@@ -570,7 +668,8 @@
       const ds = {}; for (const side of ['hp', 'orig']) if (f.has(side)) { ds[side] = this.decoded(name, side, undefined, !pre || pre === 'keep'); ds[side].catch(() => { }); }  // 원본·보정본 동시에
       for (const side of ['hp', 'orig']) if (f.has(side)) {
         const d = await ds[side], an = await this.analysis(name, side, d);
-        out[side] = { meta: d.meta, pw: d.prev.width, ph: d.prev.height, an, v: d.ver, trim: trimFrom(d.edges, trimMax(this.cfg, d.meta)), label: d.label === undefined ? (d.label = labelRot(d.gray)) : d.label };
+        out[side] = { meta: d.meta, pw: d.prev.width, ph: d.prev.height, an, v: d.ver, trim: trimFrom(d.edges, trimMax(this.cfg, d.meta)), label: d.label === undefined ? (d.label = labelRot(d.gray)) : d.label,
+          trot: this.cfg.text_rot ? (d.trot === undefined ? (d.trot = (() => { try { const g = d.gray16 || (Math.max(d.prev.width, d.prev.height) > 1000 ? grayOf(d.prev, 1600) : null); return (g && Math.max(g.w, g.h) > 1000 && textRot(g)) || textRot(d.gray) } catch (e) { return null } })()) : d.trot) : null };   // 본문 글자 방향 (켠 경우만 계산)
       }
       out.qc = Analyze.qc(out.hp, out.orig, this.cfg);
       out.status = f.status; out.backup = await this.src.hasBackup(name);
