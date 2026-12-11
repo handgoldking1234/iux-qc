@@ -817,7 +817,7 @@ a.btn{text-decoration:none}
   <h3>PC 설치형 ScanQC <button class="icon-btn" data-close data-i="x"></button></h3>
   <p class="hint" style="font-size:13px;margin:0 0 12px">Windows 10·11용 · 인터넷 없이 동작 · 폴더 전체 경로 표시 · 파이썬 포함(따로 설치할 것 없음)</p>
   <ol class="steps">
-    <li>아래 <b>설치 파일 받기</b>로 <b>ScanQC_Setup.exe</b> 내려받기 (약 40MB · 최신 버전 1.4.1)</li>
+    <li>아래 <b>설치 파일 받기</b>로 <b>ScanQC_Setup.exe</b> 내려받기 (약 40MB · 최신 버전 1.4.2)</li>
     <li>더블클릭 → <b>확인</b> 하면 설치하고 바로 실행돼요. 바탕화면·시작 메뉴에 ScanQC 아이콘이 생겨요 (관리자 권한 필요 없음)</li>
     <li>처음 한 번 'Windows의 PC 보호' 창이 뜨면 <b>추가 정보 → 실행</b></li>
     <li><b>이미 쓰고 있다면</b> 새 설치 파일을 그냥 실행하면 업데이트돼요. 설정·검수 기록은 그대로 남아요</li>
@@ -1759,11 +1759,15 @@ function autoLoop(){if(!S.auto)return;S.autoT=setTimeout(autoLoop,150);
   const last=S.idx+1>=S.files.length;S.autoLast=S.idx;saveNext();if(last)setAutoPlay(false,'마지막 파일까지 자동 넘김을 마쳤어요')}
 addEventListener('pointerdown',e=>{if(S.auto&&!e.target.closest('#pPlay,#pSec,#zmenu'))setAutoPlay(false)},true);
 addEventListener('wheel',()=>{if(S.auto)setAutoPlay(false)},{capture:true,passive:true});
-function nextFrom(i){if(i+1<S.files.length)go(i+1);else toast('마지막 파일입니다 · 수고하셨어요','ok',3500)}
+/* 마지막 파일: 넘어갈 다음 장이 없으니 저장이 끝나면 그 장을 다시 열어 저장된 모습으로 보여 줌
+   (그대로 두면 화면에 보정 값이 남아, Space 를 또 누를 때 이미 저장된 파일에 같은 보정이 한 번 더 들어감) */
+function nextFrom(i){if(i+1<S.files.length){go(i+1);return}
+  const p=S.saveP;S.saveP=null;S.lastBusy=true;toast(p?'마지막 파일을 저장하고 있어요…':'마지막 파일입니다 · 수고하셨어요','ok',2500);
+  Promise.resolve(p).then(()=>{S.lastBusy=false;if(!p||S.idx!==i||!S.cur)return;const f=S.files[i];if(f&&f.status==='error')return;delete S.memo[S.cur.name];go(i);toast('마지막 파일까지 저장했어요 · 수고하셨어요','ok',4000)})}
 const REVIEWED=['auto','ok','edited','copied','saving'];
 /* 현재 장 저장: 수정했거나 아직 검수 전이면 저장 (onlyDirty=true면 수정한 경우만) */
 function persist(onlyDirty){
-  clearTimeout(S.draftT);
+  clearTimeout(S.draftT);S.saveP=null;
   if(!S.cur)return true;
   if(S.origEdit){toast('원본 수정 중이에요 · [원본 수정 완료] 또는 [취소]를 먼저 눌러 주세요','warn');return false}
   if(S.tool==='crop'&&S.pending){  /* 크롭 중에 다음으로 넘기면: 조절했으면 확정, 그대로면 크롭만 닫고 진행 */
@@ -1775,14 +1779,15 @@ function persist(onlyDirty){
   if(S.cur.locked){toast(`${S.cur.locked}님이 작업 중인 파일이라 저장하지 않았어요`,'warn',3000);return true}
   const name=S.cur.name,edits=clone(S.edits),write=!isDefault(edits)||baseSide()==='orig',st=isAuto()?'auto':'edited';
   delete S.memo[name];
+  S.saveP=null;
   if(write){if(st==='edited'&&!isDefault(edits)){S.lastSaved=clone(edits);learnRecord(edits)}setStatus(i,'saving');
-    api.post('/api/save',{name,edits,status:st}).then(r=>{S.files[i].hp=true;setStatus(i,r.status);if(r.orig_err)toast(`원본 파일은 저장하지 못했어요 · ${name} · ${r.orig_err}`,'warn',6000)})
+    S.saveP=api.post('/api/save',{name,edits,status:st}).then(r=>{S.files[i].hp=true;setStatus(i,r.status);if(r.orig_err)toast(`원본 파일은 저장하지 못했어요 · ${name} · ${r.orig_err}`,'warn',6000)})
       .catch(e=>{setStatus(i,'error');toast(`저장 실패 · ${name} · ${e.message}`,'err',6000)})}
-  else{setStatus(i,'ok');api.post('/api/status',{name,status:'ok'}).catch(()=>{})}
+  else{setStatus(i,'ok');S.saveP=api.post('/api/status',{name,status:'ok'}).catch(()=>{})}
   return true}
 /* 원본 수정 중에 넘기면: [원본 수정 완료]를 누른 것으로 보고 반영한 뒤 이어서 진행 */
 function leaveOrig(then){if(!S.origEdit)return false;exitOrigEdit(true).then(then);return true}
-function saveNext(){if(!S.cur||$('#paneH').classList.contains('loading'))return;if(leaveOrig(saveNext))return;const i=S.idx;if(persist(false))nextFrom(i)}
+function saveNext(){if(!S.cur||$('#paneH').classList.contains('loading')||S.lastBusy)return;if(leaveOrig(saveNext))return;const i=S.idx;if(persist(false))nextFrom(i)}
 function skip(){saveNext()}
 function prev(){if(S.idx<=0)return;if(leaveOrig(prev))return;if(persist(true))go(S.idx-1)}
 function jumpTo(i){if(i===S.idx)return;if(leaveOrig(()=>jumpTo(i)))return;if(persist(true))go(i)}
