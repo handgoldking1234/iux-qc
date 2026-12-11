@@ -4,7 +4,7 @@
    - 사용 통계: 폴더·파일 이름과 처리 건수만 기록 (관리자 페이지에서 확인) */
 (function () {
   'use strict';
-  const CFG_DEF = { preview: 1200, auto_mode: 'balance', margin_mm: 10, skew_warn: 0.3, backup: true, prefetch: 2, on_load: 'hp', trim_px: 2, trim_unit: 'mm', label_rot: false, text_rot: false, auto_sec: 3, cfgv: 5 };
+  const CFG_DEF = { preview: 1200, auto_mode: 'balance', margin_mm: 10, skew_warn: 0.3, backup: true, prefetch: 2, on_load: 'hp', trim_px: 2, trim_unit: 'mm', label_rot: false, text_rot: false, num_check: false, auto_sec: 3, cfgv: 5 };
   const LS = {
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } },
@@ -593,6 +593,77 @@
     if (Math.abs(sc) < (dn <= 0.6 ? 0.08 : 0.15)) return null;              // 흐릿한 글씨는 더 확실할 때만
     return { rot: sc > 0 ? k0 : (k0 + 180) % 360, score: +sc.toFixed(3), dir: +dir.toFixed(2), n: nl };
   }
+  /* 넘버링 도장(오른쪽 아래에 찍힌 쪽 번호) 읽기. server.py num_read 와 같음
+     네 방향으로 돌려 보며 오른쪽 아래 구석에서 따로 떨어진 숫자 묶음을 찾고, 숫자마다 16×24 본(도장 글씨체 0~9)과 맞춰 봄
+     → { num: '135', rot: 바로 세우는 각도(시계), score } 또는 null */
+  const NUM_T = (() => { const b = atob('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'), T = []; for (let d = 0; d < 10; d++) { const t = new Float32Array(384); let m = 0; for (let i = 0; i < 384; i++) { let v = b.charCodeAt(d * 384 + i); if (v > 127) v -= 256; t[i] = v; m += v } m /= 384; let n = 0; for (let i = 0; i < 384; i++) { t[i] -= m; n += t[i] * t[i] } n = Math.sqrt(n); for (let i = 0; i < 384; i++) t[i] /= n; T.push(t) } return T })();
+  function numRead(G) {
+    if (!G || !G.g) return null;
+    let best = null;
+    for (const rot of [0, 90, 180, 270]) { const r = numCorner(G, rot); if (r && r.mean >= 0.6 && (!best || r.s > best.s)) best = { num: r.num, rot, s: r.s, score: +r.mean.toFixed(3) } }
+    return best;
+  }
+  function numCorner(G, rot) {
+    // 돌린 그림의 (x, y) → 원래 그림 좌표 (시계 방향 rot 만큼 돌려 바로 세운다고 보고)
+    const g = G.g, W0 = G.w, H0 = G.h, sw = rot % 180 ? H0 : W0, sh = rot % 180 ? W0 : H0, M = Math.max(sw, sh), K = M / 1600;
+    const at = rot === 0 ? (x, y) => y * W0 + x : rot === 90 ? (x, y) => (H0 - 1 - x) * W0 + y : rot === 180 ? (x, y) => (H0 - 1 - y) * W0 + (W0 - 1 - x) : (x, y) => x * W0 + (W0 - 1 - y);
+    const y0 = Math.floor(sh * 0.84), x0 = Math.floor(sw * 0.62), w = sw - x0, h = sh - y0, n = w * h, r = new Uint8Array(n), hist = new Int32Array(256);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = g[at(x0 + x, y0 + y)]; r[y * w + x] = v; hist[v]++ }
+    let bg = 255; { let acc = 0; const need = n * 0.1; for (; bg > 0; bg--) { acc += hist[bg]; if (acc >= need) break } }
+    const d = new Float32Array(n), dh = new Int32Array(256); let dmax = 0;
+    for (let i = 0; i < n; i++) { const v = Math.max(0, bg - r[i]); d[i] = v; dh[v]++; if (v > dmax) dmax = v }
+    let p997 = 255; { let acc = 0; const need = n * 0.003; for (; p997 > 0; p997--) { acc += dh[p997]; if (acc >= need) break } }
+    const top = Math.max(p997, 0.6 * dmax); if (top < 25) return null;
+    const thr = Math.max(18, 0.12 * top), e = Math.max(2, Math.floor(0.008 * M)), b = new Uint8Array(n);
+    for (let y = 0; y < h - e; y++) for (let x = 0; x < w - e; x++) if (d[y * w + x] > thr) b[y * w + x] = 1;
+    // 가로로 가까운 것끼리 이어서(숫자 묶음) 덩어리 찾기
+    const gap = Math.round(13 * K), c = new Uint8Array(b);
+    for (let y = 0; y < h; y++) { let last = -1; const o = y * w; for (let x = 0; x < w; x++) if (b[o + x]) { if (last >= 0 && x - last - 1 <= gap && x - last > 1) for (let t = last + 1; t < x; t++) c[o + t] = 1; last = x } }
+    const lab = new Int32Array(n), boxes = [], st = [];
+    for (let i = 0; i < n; i++) { if (!c[i] || lab[i]) continue; const id = boxes.length + 1, bx = [1e9, -1, 1e9, -1, 0]; lab[i] = id; st.push(i);
+      while (st.length) { const p = st.pop(), y = (p / w) | 0, x = p - y * w; if (y < bx[0]) bx[0] = y; if (y > bx[1]) bx[1] = y; if (x < bx[2]) bx[2] = x; if (x > bx[3]) bx[3] = x; bx[4]++;
+        if (x > 0 && c[p - 1] && !lab[p - 1]) { lab[p - 1] = id; st.push(p - 1) } if (x < w - 1 && c[p + 1] && !lab[p + 1]) { lab[p + 1] = id; st.push(p + 1) }
+        if (y > 0) { const t = p - w; if (c[t] && !lab[t]) { lab[t] = id; st.push(t) } }
+        if (y < h - 1) { const t = p + w; if (c[t] && !lab[t]) { lab[t] = id; st.push(t) } } }
+      boxes.push(bx) }
+    let best = null;
+    for (const [a, z1, cx, f1, ink] of boxes) { const z = z1 + 1, f = f1 + 1, bh = z - a, bw = f - cx;
+      if (bh < 15 * K || bh > 42 * K || bw < 0.25 * bh || bw > 4.6 * bh || ink < 0.12 * bh * bw) continue;
+      const m = Math.floor(bh); let l = 0, rr = 0;   // 양옆이 비어 있어야 함 (표 안 글자·날짜가 아니라 따로 찍힌 번호)
+      for (let y = a; y < z; y++) { for (let x = Math.max(0, cx - m); x < Math.max(0, cx - 2); x++) l += b[y * w + x]; for (let x = f + 2; x < Math.min(w, f + m); x++) rr += b[y * w + x] }
+      if (l > 0.02 * bh * m || rr > 0.02 * bh * m) continue;
+      const blob = new Float32Array(bw * bh), srt = new Float32Array(bw * bh); for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) blob[y * bw + x] = d[(a + y) * w + cx + x];
+      srt.set(blob); srt.sort(); const pos = 0.97 * (srt.length - 1), lo = Math.floor(pos), p97 = Math.max(1, srt[lo] + (srt[Math.min(srt.length - 1, lo + 1)] - srt[lo]) * (pos - lo));
+      for (let i = 0; i < blob.length; i++) blob[i] /= p97;
+      const r2 = numBlob(blob, bw, bh); if (!r2) continue;
+      if (r2.num.length === 1 && r2.mean < 0.72) continue;   // 한 자리(특히 1)는 세로선과 헷갈리기 쉬워 더 엄격하게
+      const s = r2.mean + 0.02 * r2.num.length; if (!best || s > best.s) best = { num: r2.num, s, mean: r2.mean } }
+    return best;
+  }
+  function numBlob(d, w, h) {
+    const col = new Uint8Array(w); for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) if (d[y * w + x] > 0.3) { col[x] = 1; break }
+    const pieces = []; for (let x = 0; x < w;) { if (!col[x]) { x++; continue } let z = x; while (z < w && col[z]) z++; pieces.push([x, z]); x = z }
+    const mg = []; for (const p of pieces) { const q = mg[mg.length - 1];   // 너무 좁은 조각은 가까운 쪽에 붙임 (흐려서 끊긴 획)
+      if (q && (p[1] - p[0] < 0.22 * h || q[1] - q[0] < 0.22 * h) && p[0] - q[1] < 0.18 * h && p[1] - q[0] < 0.85 * h) q[1] = p[1]; else mg.push([p[0], p[1]]) }
+    const out = []; for (const [a, z] of mg) { const wd = z - a, k = wd > 0.95 * h ? Math.max(1, pyRound((wd / h - 0.6) / 0.8) + 1) : 1; for (let i = 0; i < k; i++) out.push([a + pyRound(i * wd / k), a + pyRound((i + 1) * wd / k)]) }   // 붙어 버린 숫자는 같은 폭으로 나눔
+    if (out.length < 1 || out.length > 5) return null;
+    let num = '', sum = 0;
+    for (const [a, z] of out) { const r = numDigit(d, w, h, a, z); if (!r || r[1] < 0.5) return null; num += r[0]; sum += r[1] }
+    return { num, mean: sum / out.length };
+  }
+  const pyRound = v => { const f = Math.floor(v), df = v - f; return df > 0.5 ? f + 1 : df < 0.5 ? f : (f % 2 ? f + 1 : f) };   // 파이썬 round (반은 짝수로)
+  function numDigit(d, w, h, xa, xz) {
+    let y0 = -1, y1 = -1, x0 = -1, x1 = -1;
+    for (let y = 0; y < h; y++) for (let x = xa; x < xz; x++) if (d[y * w + x] > 0.3) { if (y0 < 0) y0 = y; y1 = y; if (x0 < 0 || x < x0) x0 = x; if (x > x1) x1 = x }
+    if (y0 < 0 || y1 - y0 + 1 < 4 || x1 - x0 + 1 < 2) return null;
+    const ph = y1 - y0 + 1, pw = x1 - x0 + 1, v = new Float32Array(384); let m = 0;
+    for (let ty = 0; ty < 24; ty++) { const fy = Math.min(ph - 1, Math.max(0, (ty + .5) * ph / 24 - .5)), ya = Math.floor(fy), yb = Math.min(ya + 1, ph - 1), wy = fy - ya;
+      for (let tx = 0; tx < 16; tx++) { const fx = Math.min(pw - 1, Math.max(0, (tx + .5) * pw / 16 - .5)), xa2 = Math.floor(fx), xb = Math.min(xa2 + 1, pw - 1), wx = fx - xa2;
+        const P = (yy, xx) => Math.min(1, Math.max(0, d[(y0 + yy) * w + x0 + xx])), val = (P(ya, xa2) * (1 - wx) + P(ya, xb) * wx) * (1 - wy) + (P(yb, xa2) * (1 - wx) + P(yb, xb) * wx) * wy; v[ty * 16 + tx] = val; m += val } }
+    m /= 384; let n = 0; for (let i = 0; i < 384; i++) { v[i] -= m; n += v[i] * v[i] } n = Math.sqrt(n); if (n < 1e-6) return null;
+    let b1 = -1, s1 = -2, s2 = -2; for (let dg = 0; dg < 10; dg++) { let s = 0; const t = NUM_T[dg]; for (let i = 0; i < 384; i++) s += t[i] * v[i]; s /= n; if (s > s1) { s2 = s1; s1 = s; b1 = dg } else if (s > s2) s2 = s }
+    return [String(b1), s1, s1 - s2];
+  }
   function trimMax(cfg, meta) {
     const v = +cfg.trim_px || 0; if (cfg.trim_unit !== 'mm') return v;
     const dpi = (meta && meta.dpi && +meta.dpi[0]) || 300; return Math.round(v * dpi / 25.4);
@@ -608,10 +679,10 @@
     cfg: (c => { if ((c.cfgv || 0) < 2) Object.assign(c, { trim_px: 2, trim_unit: 'mm' }); if ((c.cfgv || 0) < 3) Object.assign(c, { on_load: 'hp', label_rot: false, cfgv: 3 }); if ((c.cfgv || 0) < 4) Object.assign(c, { prefetch: Math.max(2, +c.prefetch || 0), cfgv: 4 }); if ((c.cfgv || 0) < 5) Object.assign(c, { preview: (+c.preview || 2400) === 2400 ? 1200 : c.preview, cfgv: 5 }); return c })(Object.assign({}, CFG_DEF, LS.get('scanqc:cfg', {}))),
     src: null, dec: new Map(), an: new Map(), jobs: new Map(), pending: 0,
     render: null, isDefault: null, colorDefault: null,   // index.html 의 보정 함수(화면과 똑같은 결과)
-    LS, IDB, Cloud, Usage, LocalSource, CloudSource, FileRec, textRot,
+    LS, IDB, Cloud, Usage, LocalSource, CloudSource, FileRec, textRot, numRead,
 
     setCfg(b) {
-      if ('text_rot' in b) this.dec.clear();   // 켜면 조금 더 큰 흑백 그림이 필요해 다시 읽음
+      if ('text_rot' in b || 'num_check' in b || 'label_rot' in b) this.dec.clear();   // 켜면 조금 더 큰 흑백 그림이 필요해 다시 읽음
       for (const k of Object.keys(CFG_DEF)) if (k in b) this.cfg[k] = b[k];
       const keep = {}; for (const k of Object.keys(CFG_DEF)) keep[k] = this.cfg[k]; LS.set('scanqc:cfg', keep);
       return this.cfg;
@@ -634,7 +705,7 @@
         let p = cache.get(key);
         if (!p) {
           p = (async () => {
-            const pmax = +this.cfg.preview || 2400, tr = !!this.cfg.text_rot, r = await src.read(name, side), d = await Codec.decode(r.buf, name, { prevMax: tr ? Math.max(pmax, 1600) : pmax, keep });   // 본문 글자 방향을 보려면 긴 변 1600 흑백이 필요
+            const pmax = +this.cfg.preview || 2400, tr = !!(this.cfg.text_rot || this.cfg.num_check || this.cfg.label_rot), r = await src.read(name, side), d = await Codec.decode(r.buf, name, { prevMax: tr ? Math.max(pmax, 1600) : pmax, keep });   // 본문 글자 방향을 보려면 긴 변 1600 흑백이 필요
             let full = null, fullData = null, prev, edges, gray16 = null;
             if (d.edges) {  // TIFF: 작업 스레드에서 미리보기·가장자리까지 끝냄 → 화면 스레드는 작은 그림만 다룸
               if (d.prev) { const pc = mk(d.prev.w, d.prev.h); pc.getContext('2d').putImageData(new ImageData(d.prev.data, d.prev.w, d.prev.h), 0, 0); if (tr) gray16 = grayOf(pc, 1600); prev = fit(pc, pmax); }
@@ -672,6 +743,7 @@
       for (const side of ['hp', 'orig']) if (f.has(side)) {
         const d = await ds[side], an = await this.analysis(name, side, d);
         out[side] = { meta: d.meta, pw: d.prev.width, ph: d.prev.height, an, v: d.ver, trim: trimFrom(d.edges, trimMax(this.cfg, d.meta)), label: d.label === undefined ? (d.label = labelRot(d.gray)) : d.label,
+          num: (this.cfg.num_check || this.cfg.label_rot) && (side === 'orig' || !f.has('orig')) ? (d.num === undefined ? (d.num = (() => { try { return numRead(d.gray16 || d.gray) } catch (e) { return null } finally { if (!this.cfg.text_rot) d.gray16 = null } })()) : d.num) : null,   // 넘버링 도장 숫자·방향
           trot: this.cfg.text_rot && (side === 'orig' || !f.has('orig')) ? (d.trot === undefined ? (d.trot = (() => { try { return textRot(d.gray16 || d.gray) } catch (e) { return null } finally { d.gray16 = null } })()) : d.trot) : null };   // 본문 글자 방향: 켠 경우만 · 원본 쪽만(없으면 보정본) · 긴 변 1600 흑백으로 한 번
       }
       out.qc = Analyze.qc(out.hp, out.orig, this.cfg);
