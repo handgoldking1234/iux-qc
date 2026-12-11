@@ -587,7 +587,9 @@
       return [lr / Math.max(1, nl) + .5 * tb / Math.max(1, nt), nl];
     };
     const k0 = dir > 0 ? 0 : 90, rc = rotCW(c, W, H), [sc, nl] = k0 ? updown(rc, H, W) : updown(c, W, H), n2 = (k0 ? updown(c, W, H) : updown(rc, H, W))[1];   // n2: 반대 글줄 방향으로 봤을 때의 획 수
-    if (nl < 15 || !(nl >= 2.5 * n2 || (Math.abs(dir) >= 0.45 && nl >= 1.4 * n2))) return null;                                // 글줄 방향이 확실하지 않음 (획이 한쪽 방향에서만 많이 잡혀야 함)
+    if (nl < 15) return null;
+    const strong = Math.abs(sc) >= 0.2;                                     // 획 모양이 뚜렷하면(명조·바탕 계열 스캔) 그대로 믿음
+    if (!strong && !(nl >= 2.5 * n2 || (Math.abs(dir) >= 0.45 && nl >= 1.4 * n2))) return null;   // 약할 때는 획이 한쪽 글줄 방향에서만 많이 잡혀야 함
     if (Math.abs(sc) < (dn <= 0.6 ? 0.08 : 0.15)) return null;              // 흐릿한 글씨는 더 확실할 때만
     return { rot: sc > 0 ? k0 : (k0 + 180) % 360, score: +sc.toFixed(3), dir: +dir.toFixed(2), n: nl };
   }
