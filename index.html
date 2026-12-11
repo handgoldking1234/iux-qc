@@ -575,7 +575,7 @@ a.btn{text-decoration:none}
           <span class="sw" id="swOnLoad" title="불러올 때 자동 보정" style="cursor:pointer"></span><span class="fchev" data-i="chevron-right" data-s="16"></span></div>
         <div class="sl" id="trimRow" hidden title="상하좌우 가장자리의 테두리 선·검은 띠·흰 줄만 이 값까지 잘라요 · 회전은 하지 않아요"><span>가장자리</span><input type="range" id="trim" min="0" max="20" step="1"><input type="number" id="trimN" min="0" max="30" step="1"></div>
         <div class="toggle" id="tLabel" title="오른쪽 아래 4자리 라벨 번호(예: 0639)가 다른 모서리에 있거나 옆으로 누워 있으면 90° 단위로 돌려 정면으로 맞춰요"><span>라벨 번호로 방향 맞춤</span><span class="sw" id="swLabel"></span></div>
-        <div class="toggle" id="tNum" title="오른쪽 아래에 찍힌 넘버링 숫자를 읽어 파일 이름의 숫자와 다르면 경고해요 (0012 와 12 는 같은 번호로 봐요)"><span>넘버링·파일 이름 비교</span><span class="sw" id="swNum"></span></div>
+        <div class="toggle" id="tNum" title="오른쪽 아래(자리가 없으면 오른쪽 위)에 찍힌 넘버링 숫자를 읽어 파일 이름의 숫자와 다르면 경고해요 (0012 와 12 는 같은 번호로 봐요)"><span>넘버링·파일 이름 비교</span><span class="sw" id="swNum"></span></div>
         <div class="toggle" id="tText" title="본문 글자(한글 획 모양)를 보고 옆으로 눕거나 거꾸로 된 장을 90° 단위로 돌려 바로 세워요 · 라벨 번호가 없어도 돼요 · 글씨가 너무 흐리거나 적으면 그대로 둬요"><span>본문 글자로 방향 맞춤</span><span class="sw" id="swText"></span></div>
         <div class="trim-unit" hidden><span id="trimTxt">최대 5px · 테두리 선·검은 띠·흰 줄만</span><div class="mini-seg" id="trimUnit"><button data-v="px">px</button><button data-v="mm">mm</button></div></div>
         <div class="grid2 mt8">
@@ -786,7 +786,7 @@ a.btn{text-decoration:none}
   <h3>설정 <button class="icon-btn" data-close data-i="x"></button></h3>
   <div class="set-row"><div>다음 장 열 때 자동 맞춤<small>끔: 보정본 그대로 · 방향만 맞춤: 자르지 않고 방향만 바로(라벨 번호·본문 글자) · 작업 따라 배우기: 작업자가 직접 자른 만큼을 배워서 다음 장도 그만큼 (이 PC 안에서만 학습)</small></div><select class="inp" id="sAutoNext"><option value="hp">끔</option><option value="auto">방향만 맞춤</option><option value="learn">작업 따라 배우기</option></select></div>
   <div class="set-row"><div>라벨 번호로 방향 맞춤<small>오른쪽 아래 4자리 라벨 번호가 정면으로 보이게 90° 단위 회전</small></div><select class="inp" id="sLabel"><option value="0">끔</option><option value="1">켬</option></select></div>
-  <div class="set-row"><div>넘버링과 파일 이름 비교<small>오른쪽 아래에 찍힌 넘버링 숫자를 읽어 파일 이름의 숫자와 다르면 경고 (0012 와 12 는 같은 번호) · 못 읽은 장은 따로 알려 줌</small></div><select class="inp" id="sNum"><option value="0">끔</option><option value="1">켬</option></select></div>
+  <div class="set-row"><div>넘버링과 파일 이름 비교<small>오른쪽 아래(자리가 없으면 오른쪽 위)에 찍힌 넘버링 숫자를 읽어 파일 이름의 숫자와 다르면 경고 (0012 와 12 는 같은 번호) · 못 읽은 장은 따로 알려 줌</small></div><select class="inp" id="sNum"><option value="0">끔</option><option value="1">켬</option></select></div>
   <div class="set-row"><div>본문 글자로 방향 맞춤<small>본문 글자를 보고 90°·180°·270° 로 돌아간 장을 바로 세움 · 본문으로 판단되면 본문이 먼저 · 안 되면 라벨 번호 · 둘 다 어려운 장은 그대로 둠</small></div><select class="inp" id="sText"><option value="0">끔</option><option value="1">켬</option></select></div>
   <div class="set-row"><div>학습 (이 PC 안에서만)<small>[학습하기]: 지금 폴더의 원본↔보정본 짝(최대 40장)을 비교해 사람이 자른 만큼을 배움 · 작업하며 직접 자른 장도 계속 배움<br><span id="sLearnTxt">—</span></small></div><div style="display:flex;gap:6px;flex:none"><button class="btn btn-green btn-sm" id="sLearnRun">학습하기</button><button class="btn btn-dark btn-sm" id="sLearnReset">초기화</button></div></div>
   <div class="set-row feat-row"><div>기능 보이기·숨기기<small>쓰지 않는 기능은 꺼 두면 화면에서 사라지고 단축키도 막혀요</small><div class="feats" id="sFeats"></div></div></div>
@@ -819,7 +819,7 @@ a.btn{text-decoration:none}
   <h3>PC 설치형 ScanQC <button class="icon-btn" data-close data-i="x"></button></h3>
   <p class="hint" style="font-size:13px;margin:0 0 12px">Windows 10·11용 · 인터넷 없이 동작 · 폴더 전체 경로 표시 · 파이썬 포함(따로 설치할 것 없음)</p>
   <ol class="steps">
-    <li>아래 <b>설치 파일 받기</b>로 <b>ScanQC_Setup.exe</b> 내려받기 (약 40MB · 최신 버전 1.5.0)</li>
+    <li>아래 <b>설치 파일 받기</b>로 <b>ScanQC_Setup.exe</b> 내려받기 (약 40MB · 최신 버전 1.5.1)</li>
     <li>더블클릭 → <b>확인</b> 하면 설치하고 바로 실행돼요. 바탕화면·시작 메뉴에 ScanQC 아이콘이 생겨요 (관리자 권한 필요 없음)</li>
     <li>처음 한 번 'Windows의 PC 보호' 창이 뜨면 <b>추가 정보 → 실행</b></li>
     <li><b>이미 쓰고 있다면</b> 새 설치 파일을 그냥 실행하면 업데이트돼요. 설정·검수 기록은 그대로 남아요</li>

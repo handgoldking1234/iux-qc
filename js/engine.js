@@ -600,14 +600,15 @@
   function numRead(G) {
     if (!G || !G.g) return null;
     let best = null;
-    for (const rot of [0, 90, 180, 270]) { const r = numCorner(G, rot); if (r && r.mean >= 0.6 && (!best || r.s > best.s)) best = { num: r.num, rot, s: r.s, score: +r.mean.toFixed(3) } }
+    for (const rot of [0, 90, 180, 270]) for (const top of [false, true]) {   // 오른쪽 아래가 먼저 · 자리가 없으면 오른쪽 위에 찍기도 해서 거기도 봄(조금 낮게 쳐 줌)
+      const r = numCorner(G, rot, top); if (!r || r.mean < 0.6) continue; const sc = r.s - (top ? 0.03 : 0); if (!best || sc > best.s) best = { num: r.num, rot, s: sc, score: +r.mean.toFixed(3), pos: top ? 'tr' : 'br' } }
     return best;
   }
-  function numCorner(G, rot) {
+  function numCorner(G, rot, up) {
     // 돌린 그림의 (x, y) → 원래 그림 좌표 (시계 방향 rot 만큼 돌려 바로 세운다고 보고)
     const g = G.g, W0 = G.w, H0 = G.h, sw = rot % 180 ? H0 : W0, sh = rot % 180 ? W0 : H0, M = Math.max(sw, sh), K = M / 1600;
     const at = rot === 0 ? (x, y) => y * W0 + x : rot === 90 ? (x, y) => (H0 - 1 - x) * W0 + y : rot === 180 ? (x, y) => (H0 - 1 - y) * W0 + (W0 - 1 - x) : (x, y) => x * W0 + (W0 - 1 - y);
-    const y0 = Math.floor(sh * 0.84), x0 = Math.floor(sw * 0.62), w = sw - x0, h = sh - y0, n = w * h, r = new Uint8Array(n), hist = new Int32Array(256);
+    const y0 = up ? 0 : Math.floor(sh * 0.84), x0 = Math.floor(sw * 0.62), w = sw - x0, h = up ? Math.floor(sh * 0.16) : sh - y0, n = w * h, r = new Uint8Array(n), hist = new Int32Array(256);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = g[at(x0 + x, y0 + y)]; r[y * w + x] = v; hist[v]++ }
     let bg = 255; { let acc = 0; const need = n * 0.1; for (; bg > 0; bg--) { acc += hist[bg]; if (acc >= need) break } }
     const d = new Float32Array(n), dh = new Int32Array(256); let dmax = 0;
@@ -615,7 +616,7 @@
     let p997 = 255; { let acc = 0; const need = n * 0.003; for (; p997 > 0; p997--) { acc += dh[p997]; if (acc >= need) break } }
     const top = Math.max(p997, 0.6 * dmax); if (top < 25) return null;
     const thr = Math.max(18, 0.12 * top), e = Math.max(2, Math.floor(0.008 * M)), b = new Uint8Array(n);
-    for (let y = 0; y < h - e; y++) for (let x = 0; x < w - e; x++) if (d[y * w + x] > thr) b[y * w + x] = 1;
+    for (let y = up ? e : 0; y < (up ? h : h - e); y++) for (let x = 0; x < w - e; x++) if (d[y * w + x] > thr) b[y * w + x] = 1;
     // 가로로 가까운 것끼리 이어서(숫자 묶음) 덩어리 찾기
     const gap = Math.round(13 * K), c = new Uint8Array(b);
     for (let y = 0; y < h; y++) { let last = -1; const o = y * w; for (let x = 0; x < w; x++) if (b[o + x]) { if (last >= 0 && x - last - 1 <= gap && x - last > 1) for (let t = last + 1; t < x; t++) c[o + t] = 1; last = x } }
