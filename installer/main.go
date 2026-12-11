@@ -24,7 +24,7 @@ import (
 var payload []byte
 
 const appName = "ScanQC"
-const version = "1.3.1"
+const version = "1.4.0"
 
 var (
 	user32      = syscall.NewLazyDLL("user32.dll")

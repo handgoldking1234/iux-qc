@@ -432,6 +432,10 @@ a.btn{text-decoration:none}
 .app.focus .qc:has(.qc-ok),.app.focus .qc:empty{display:none}
 .app.focus .qc{min-height:0;padding:6px 8px}
 .open2{display:flex;gap:6px;margin-top:6px}.open2 .btn{flex:1;min-width:0;padding-left:6px;padding-right:6px;white-space:nowrap}
+.cmpbtn{display:flex;align-items:center;gap:6px;margin:0 16px 8px;padding:7px 10px;border-radius:8px;background:var(--elev2);color:var(--sub);font-size:12px;font-weight:600;text-align:left;width:calc(100% - 32px)}.cmpbtn[hidden]{display:none}.cmpbtn:hover{color:var(--text)}.cmpbtn.bad{color:#ffb347}.cmpbtn b{margin-left:auto;font-weight:700}
+.cmp-sum{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.cmp-sum span{background:var(--elev);border-radius:8px;padding:8px 12px;font-size:13px}.cmp-sum b{font-size:16px;margin-left:6px}
+.cmp-tbl{width:100%;border-collapse:collapse;font-size:13px}.cmp-tbl th,.cmp-tbl td{padding:7px 8px;text-align:right;border-bottom:1px solid rgba(255,255,255,.07)}.cmp-tbl th:first-child,.cmp-tbl td:first-child{text-align:left;word-break:break-all;min-width:96px}.cmp-tbl th{color:var(--sub);font-weight:600;position:sticky;top:0;background:var(--elev2)}
+.cmp-tbl tr.bad td{color:#ffb347}.cmp-tbl tr.bad{cursor:pointer}.cmp-tbl tr.det td{text-align:left;color:var(--sub);font-size:12px;line-height:1.7;word-break:break-all}.cmp-tbl tr.det b{color:var(--text)}
 </style>
 </head>
 <body>
@@ -484,6 +488,7 @@ a.btn{text-decoration:none}
       <div class="bar"><i id="stBar" style="width:0"></i></div>
       <div class="stats-row" id="stRow"></div>
     </div>
+    <button class="cmpbtn" id="btnCmp" hidden title="원본 폴더와 보정본 폴더의 이미지 개수를 하위 폴더별로 비교 · 숨김 파일(Thumbs.db 등)은 빼고, 확장자가 달라도 이름이 같으면 같은 파일로 봐요"></button>
     <div class="chips" id="chips"></div>
     <div class="search"><span data-i="search" data-s="16"></span><input class="inp" id="q" placeholder="파일명 검색" spellcheck="false"></div>
     <div class="list" id="list"><div class="empty-list">폴더를 불러오면 파일 목록이 여기에 표시됩니다</div></div>
@@ -798,11 +803,18 @@ a.btn{text-decoration:none}
   <p class="hint" id="bInfo" style="margin:0 0 14px;min-height:18px"></p>
   <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn btn-ghost" data-close>취소</button><button class="btn btn-green" id="bGo">적용해 두기</button></div>
 </div></div>
+<div class="modal-bg" id="mCmp"><div class="modal">
+  <h3>원본 ↔ 보정본 개수 비교 <button class="icon-btn" data-close data-i="x"></button></h3>
+  <div class="cmp-sum" id="cmpSum"></div>
+  <p class="hint" style="margin:0 0 10px">이미지 파일만 세요 (TIF·JPG·PNG·BMP). 숨김·임시 파일(Thumbs.db, desktop.ini, ~로 시작)은 빼고, 확장자가 달라도 이름이 같으면 같은 파일이에요. 주황색 줄을 누르면 빠진 파일 이름이 나와요.</p>
+  <div style="max-height:46vh;overflow:auto"><table class="cmp-tbl" id="cmpTbl"></table></div>
+  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap"><label class="hint" style="margin-right:auto;display:flex;align-items:center;gap:6px"><input type="checkbox" id="cmpOnlyBad">다른 폴더만 보기</label><button class="btn btn-dark" id="cmpCsv" data-i="download" data-s="15">CSV 저장</button><button class="btn btn-green" id="cmpShow">보정본 없는 파일만 목록에 보기</button></div>
+</div></div>
 <div class="modal-bg" id="mPc"><div class="modal" style="width:min(440px,92vw)">
   <h3>PC 설치형 ScanQC <button class="icon-btn" data-close data-i="x"></button></h3>
   <p class="hint" style="font-size:13px;margin:0 0 12px">Windows 10·11용 · 인터넷 없이 동작 · 폴더 전체 경로 표시 · 파이썬 포함(따로 설치할 것 없음)</p>
   <ol class="steps">
-    <li>아래 <b>설치 파일 받기</b>로 <b>ScanQC_Setup.exe</b> 내려받기 (약 40MB · 최신 버전 1.3.1)</li>
+    <li>아래 <b>설치 파일 받기</b>로 <b>ScanQC_Setup.exe</b> 내려받기 (약 40MB · 최신 버전 1.4.0)</li>
     <li>더블클릭 → <b>확인</b> 하면 설치하고 바로 실행돼요. 바탕화면·시작 메뉴에 ScanQC 아이콘이 생겨요 (관리자 권한 필요 없음)</li>
     <li>처음 한 번 'Windows의 PC 보호' 창이 뜨면 <b>추가 정보 → 실행</b></li>
     <li><b>이미 쓰고 있다면</b> 새 설치 파일을 그냥 실행하면 업데이트돼요. 설정·검수 기록은 그대로 남아요</li>
@@ -918,7 +930,7 @@ const STATUS={
   '':{t:'미검수',c:'',i:'circle'}, auto:{t:'자동 보정',c:'green',i:'sparkles'}, ok:{t:'확인',c:'green',i:'circle-check'}, edited:{t:'수정',c:'orange',i:'pencil'},
   copied:{t:'원본복사',c:'blue',i:'copy'}, skipped:{t:'건너뜀',c:'',i:'skip-forward'},
   saving:{t:'저장 중',c:'orange',i:'loader'}, error:{t:'오류',c:'red',i:'triangle-alert'}};
-const FILTERS=[['all','전체'],['todo','미검수'],['warn','경고'],['auto','자동 보정'],['edited','수정'],['copied','원본복사'],['ok','확인'],['skipped','건너뜀']];
+const FILTERS=[['all','전체'],['todo','미검수'],['nohp','보정본 없음'],['warn','경고'],['auto','자동 보정'],['edited','수정'],['copied','원본복사'],['ok','확인'],['skipped','건너뜀']];
 const MODE_TXT={paper:'용지 경계',balance:'용지+좌우 여백 균등',content:'내용+여백'};
 
 /* ======================= state ======================= */
@@ -1633,7 +1645,7 @@ function renderPlayer(){const f=S.files[S.idx],n=S.files.length;
 /* ======================= list ======================= */
 function matchFilter(f){const s=f.status||'';
   if(S.q&&!f.name.toLowerCase().includes(S.q))return false;
-  switch(S.filter){case'todo':return !s;case'warn':return !!f.qc;case'all':return true;default:return s===S.filter}}
+  switch(S.filter){case'todo':return !s;case'nohp':return !f.hp;case'warn':return !!f.qc;case'all':return true;default:return s===S.filter}}
 function rowHTML(f,i){const st=STATUS[f.status||''],cur=i===S.idx;
   return`<div class="row${cur?' cur':''}" data-i="${i}"><span class="no">${cur?'<span class="eq"><i></i><i></i><i></i></span>':i+1}</span>
   <span class="nm"><b>${f.name}</b><small>${f.qc?`<span class="dot ${f.qc}"></span>`:''}${st.t}${!f.hp?' · HP 없음':''}</small></span>
@@ -1653,8 +1665,23 @@ function updateRow(i){const f=S.files[i];if(!f)return;
   const el=$(`#list .row[data-i="${i}"]`);if(el){const t=document.createElement('div');t.innerHTML=rowHTML(f,i);el.replaceWith(t.firstElementChild)}}
 function scrollCur(){const L=$('#list'),k=S.vPos.get(S.idx);if(k==null)return;const y=k*ROW_H,pad=parseFloat(getComputedStyle(L).paddingTop)||0;
   if(y<L.scrollTop)L.scrollTop=y;else if(y+ROW_H>L.scrollTop+L.clientHeight-pad-8)L.scrollTop=y+ROW_H-L.clientHeight+pad+8;renderWin()}
-function renderChips(){const cnt=k=>S.files.filter(f=>k==='all'||(k==='todo'?!f.status:k==='warn'?!!f.qc:f.status===k)).length;
-  $('#chips').innerHTML=FILTERS.map(([k,t])=>`<button class="chip${S.filter===k?' on':''}" data-f="${k}">${t}<em>${cnt(k)}</em></button>`).join('')}
+/* 원본 ↔ 보정본 개수 비교: 불러온 목록으로 하위 폴더별 개수와 빠진 파일을 셈 */
+function cmpData(){const m=new Map(),dirOf=n=>n.includes('/')?n.slice(0,n.lastIndexOf('/')):'(맨 위 폴더)';
+  for(const f of S.files){const d=dirOf(f.name);let r=m.get(d);if(!r)m.set(d,r={dir:d,o:0,h:0,noHp:[],noOrig:[]});const o=f.orig!==false,h=!!f.hp;if(o)r.o++;if(h)r.h++;if(o&&!h)r.noHp.push(f.name);if(h&&!o)r.noOrig.push(f.name)}
+  const rows=[...m.values()],t={o:0,h:0,noHp:0,noOrig:0,bad:0};for(const r of rows){t.o+=r.o;t.h+=r.h;t.noHp+=r.noHp.length;t.noOrig+=r.noOrig.length;if(r.noHp.length||r.noOrig.length)t.bad++}return{rows,t}}
+function cmpBadge(){const b=$('#btnCmp');if(!b)return;if(!S.files.length||S.single){b.hidden=true;return}const{t}=cmpData(),diff=t.noHp+t.noOrig;b.hidden=false;b.classList.toggle('bad',!!diff);
+  b.innerHTML=`${ic(diff?'triangle-alert':'circle-check',14)}원본 ${t.o.toLocaleString()} · 보정 ${t.h.toLocaleString()}<b>${diff?diff.toLocaleString()+'장 다름 ›':'개수 같음'}</b>`}
+function renderCmp(){const{rows,t}=cmpData(),only=$('#cmpOnlyBad').checked,base=f=>f.slice(f.lastIndexOf('/')+1);
+  $('#cmpSum').innerHTML=`<span>원본<b>${t.o.toLocaleString()}</b></span><span>보정본<b>${t.h.toLocaleString()}</b></span><span>보정본에 없음<b style="color:${t.noHp?'#ffb347':'inherit'}">${t.noHp}</b></span><span>원본에 없음<b style="color:${t.noOrig?'#ffb347':'inherit'}">${t.noOrig}</b></span><span>폴더<b>${rows.length}</b></span><span>다른 폴더<b style="color:${t.bad?'#ffb347':'inherit'}">${t.bad}</b></span>`;
+  const list=rows.filter(r=>!only||r.noHp.length||r.noOrig.length);
+  $('#cmpTbl').innerHTML='<tr><th>폴더</th><th>원본</th><th>보정본</th><th>보정본에 없음</th><th>원본에 없음</th></tr>'+(list.length?list.map((r,i)=>{const bad=r.noHp.length||r.noOrig.length;
+    return `<tr class="${bad?'bad':''}" data-k="${i}"><td>${bad?'⚠ ':''}${escH(r.dir)}</td><td>${r.o}</td><td>${r.h}</td><td>${r.noHp.length||''}</td><td>${r.noOrig.length||''}</td></tr>`+(bad?`<tr class="det" data-d="${i}" hidden><td colspan="5">${r.noHp.length?`<b>보정본에 없음</b> ${r.noHp.map(base).map(escH).join(', ')}<br>`:''}${r.noOrig.length?`<b>원본에 없음</b> ${r.noOrig.map(base).map(escH).join(', ')}`:''}</td></tr>`:'')}).join(''):'<tr><td colspan="5" style="text-align:center;color:var(--sub)">개수가 다른 폴더가 없어요</td></tr>');
+  $('#cmpShow').disabled=!t.noHp}
+function cmpCsv(){const{rows}=cmpData(),q=v=>'"'+String(v).replace(/"/g,'""')+'"',L=[['폴더','원본','보정본','보정본에 없음','원본에 없음','보정본에 없는 파일','원본에 없는 파일'].map(q).join(',')];
+  for(const r of rows)L.push([r.dir,r.o,r.h,r.noHp.length,r.noOrig.length,r.noHp.join(' / '),r.noOrig.join(' / ')].map(q).join(','));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+L.join('\r\n')],{type:'text/csv'}));a.download='원본-보정본-개수비교.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+function renderChips(){const cnt=k=>S.files.filter(f=>k==='all'||(k==='todo'?!f.status:k==='nohp'?!f.hp:k==='warn'?!!f.qc:f.status===k)).length;cmpBadge();
+  $('#chips').innerHTML=FILTERS.filter(([k])=>k!=='nohp'||cnt('nohp')||S.filter==='nohp').map(([k,t])=>`<button class="chip${S.filter===k?' on':''}" data-f="${k}">${t}<em>${cnt(k)}</em></button>`).join('')}
 function updateStats(){const n=S.files.length,c={};for(const f of S.files)c[f.status||'']=(c[f.status||'']||0)+1;
   const done=n-(c['']||0)-(c.skipped||0)-(c.saving||0);
   $('#stDone').innerHTML=`${done} <span>/ ${n} 검수</span>`;$('#stPct').textContent=n?Math.round(done/n*100)+'%':'0%';$('#stBar').style.width=(n?done/n*100:0)+'%';
@@ -2152,6 +2179,9 @@ $('#segSize').onclick=e=>{const b=e.target.closest('button');if(!b||!S.cur)retur
   commit(ed=>{ed.resize.mode=m;if(m==='percent')ed.resize.value=100;if(m==='long'){const o=outDims();ed.resize.value=Math.max(o.cw,o.ch)}})};
 
 $('#cClear').onclick=()=>{if(S.cur&&S.edits.crop)commit(e=>e.crop=null,false)};
+$('#btnCmp').onclick=()=>{renderCmp();$('#mCmp').classList.add('show')};$('#cmpOnlyBad').onchange=renderCmp;$('#cmpCsv').onclick=cmpCsv;
+$('#cmpTbl').onclick=e=>{const r=e.target.closest('tr.bad');if(!r)return;const d=$(`#cmpTbl tr[data-d="${r.dataset.k}"]`);if(d)d.hidden=!d.hidden};
+$('#cmpShow').onclick=()=>{S.filter='nohp';renderList();$('#mCmp').classList.remove('show');toast('보정본이 없는 파일만 보여 줘요 · 열어서 Space 로 저장하면 보정본이 만들어져요','ok',4500)};
 $('#cropA4').onclick=cropA4;$('#cropOk').onclick=confirmCrop;$('#cStep').value=CSTEP;$('#cStep').oninput=e=>{const v=Math.round(+e.target.value);if(v>=1){CSTEP=Math.min(500,v);try{localStorage.setItem('scanqc:cstep',CSTEP)}catch(_){}}};$('#cStep').onchange=e=>{e.target.value=CSTEP};
 $('#cropCancel').onclick=cancelCrop;
 
