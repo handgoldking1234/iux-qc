@@ -436,6 +436,8 @@ a.btn{text-decoration:none}
 .cmp-sum{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.cmp-sum span{background:var(--elev);border-radius:8px;padding:8px 12px;font-size:13px}.cmp-sum b{font-size:16px;margin-left:6px}
 .cmp-tbl{width:100%;border-collapse:collapse;font-size:13px}.cmp-tbl th,.cmp-tbl td{padding:7px 8px;text-align:right;border-bottom:1px solid rgba(255,255,255,.07)}.cmp-tbl th:first-child,.cmp-tbl td:first-child{text-align:left;word-break:break-all;min-width:96px}.cmp-tbl th{color:var(--sub);font-weight:600;position:sticky;top:0;background:var(--elev2)}
 .cmp-tbl tr.bad td{color:#ffb347}.cmp-tbl tr.bad{cursor:pointer}.cmp-tbl tr.det td{text-align:left;color:var(--sub);font-size:12px;line-height:1.7;word-break:break-all}.cmp-tbl tr.det b{color:var(--text)}
+.rec-h{display:flex;align-items:center;gap:6px;width:100%;padding:4px 8px 4px 0;color:var(--sub);font-size:12px;text-align:left}.rec-h small{color:var(--mute)}.rec-h svg{margin-left:auto;transition:.15s;transform:rotate(90deg)}.rec-h.fold svg{transform:none}.rec-h:hover{color:var(--text)}
+.rec-list{display:flex;flex-direction:column;max-height:104px;overflow-y:auto;scrollbar-width:thin}.rec-list[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -2023,10 +2025,10 @@ async function startSource(src,btn){
       .then(n=>{if(n)toast(`지난번 창을 닫을 때 남은 수정 ${n}건을 저장했어요`,'ok',4500)});
   }catch(e){toast(e.message,'err',6000)}finally{if(btn)btn.disabled=false}}
 async function renderRecent(){const box=$('#recent');if(!window.indexedDB||!window.showDirectoryPicker){box.innerHTML='';return}
-  const all=(await Engine.IDB.all().catch(()=>[])).filter(r=>r.orig&&r.hp&&r.origName&&r.hpName).sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,6);
-  box.innerHTML=all.length?'<b>최근 폴더</b>'+all.map(r=>{const st=r.statuses||{},n=Object.values(st).filter(v=>v&&v!=='skipped').length;
-    const t=`${r.origPath||r.origName} → ${r.hpPath||r.hpName}`;return`<button class="rec" data-id="${r.id}" title="${escH(t)}"><span>${r.same?escH(r.hpName)+' (폴더 하나만)':escH(r.origName)+' → '+escH(r.hpName)}</span><small>${n}장</small><i class="x" data-del="${r.id}" title="목록에서 지우기">${ic('x',12)}</i></button>`}).join(''):'';
-  box.onclick=async e=>{const d=e.target.closest('[data-del]');if(d){e.stopPropagation();await Engine.IDB.del(d.dataset.del);renderRecent();return}
+  const all=(await Engine.IDB.all().catch(()=>[])).filter(r=>r.orig&&r.hp&&r.origName&&r.hpName).sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,20);let fold=false;try{fold=localStorage.getItem('scanqc:recentFold')==='1'}catch(e){}
+  box.innerHTML=all.length?`<button class="rec-h${fold?' fold':''}" data-fold title="최근 폴더 접기·펴기"><b>최근 폴더</b><small>${all.length}</small>${ic('chevron-right',14)}</button><div class="rec-list"${fold?' hidden':''}>`+all.map(r=>{const st=r.statuses||{},n=Object.values(st).filter(v=>v&&v!=='skipped').length;
+    const t=`${r.origPath||r.origName} → ${r.hpPath||r.hpName}`;return`<button class="rec" data-id="${r.id}" title="${escH(t)}"><span>${r.same?escH(r.hpName)+' (폴더 하나만)':escH(r.origName)+' → '+escH(r.hpName)}</span><small>${n}장</small><i class="x" data-del="${r.id}" title="목록에서 지우기">${ic('x',12)}</i></button>`}).join('')+'</div>':'';
+  box.onclick=async e=>{if(e.target.closest('[data-fold]')){const h=box.querySelector('.rec-h'),l=box.querySelector('.rec-list');l.hidden=!l.hidden;h.classList.toggle('fold',l.hidden);try{localStorage.setItem('scanqc:recentFold',l.hidden?'1':'0')}catch(e){}return}const d=e.target.closest('[data-del]');if(d){e.stopPropagation();await Engine.IDB.del(d.dataset.del);renderRecent();return}
     const b=e.target.closest('.rec');if(!b)return;const r=all.find(x=>x.id===b.dataset.id);if(r)openLocal(r)}}
 
 /* ======================= 로그인 ======================= */
