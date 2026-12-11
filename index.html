@@ -802,7 +802,7 @@ a.btn{text-decoration:none}
   <h3>PC 설치형 ScanQC <button class="icon-btn" data-close data-i="x"></button></h3>
   <p class="hint" style="font-size:13px;margin:0 0 12px">Windows 10·11용 · 인터넷 없이 동작 · 폴더 전체 경로 표시 · 파이썬 포함(따로 설치할 것 없음)</p>
   <ol class="steps">
-    <li>아래 <b>설치 파일 받기</b>로 <b>ScanQC_Setup.exe</b> 내려받기 (약 40MB · 최신 버전 1.3.0)</li>
+    <li>아래 <b>설치 파일 받기</b>로 <b>ScanQC_Setup.exe</b> 내려받기 (약 40MB · 최신 버전 1.3.1)</li>
     <li>더블클릭 → <b>확인</b> 하면 설치하고 바로 실행돼요. 바탕화면·시작 메뉴에 ScanQC 아이콘이 생겨요 (관리자 권한 필요 없음)</li>
     <li>처음 한 번 'Windows의 PC 보호' 창이 뜨면 <b>추가 정보 → 실행</b></li>
     <li><b>이미 쓰고 있다면</b> 새 설치 파일을 그냥 실행하면 업데이트돼요. 설정·검수 기록은 그대로 남아요</li>
@@ -1566,7 +1566,7 @@ function syncUI(){try{secTxt()}catch(e){}
   const has=!!S.cur;
   $$('#segTool button').forEach(b=>b.classList.toggle('on',!!S.cur&&!!(b.dataset.v===S.tool||(S.cropPan&&S.tool==='crop'&&b.dataset.v==='select'))));
 
-  $('#swOnLoad').classList.toggle('on',S.cfg.on_load!=='hp');$('#swLabel').classList.toggle('on',S.cfg.label_rot!==false);$('#swText').classList.toggle('on',!!S.cfg.text_rot);
+  $('#swOnLoad').classList.toggle('on',S.cfg.on_load!=='hp');$('#swLabel').classList.toggle('on',S.cfg.label_rot!==false);$('#swText').classList.toggle('on',!!S.cfg.text_rot);$('#tLabel').style.opacity=$('#tText').style.opacity=S.cfg.on_load==='hp'?.45:'';
   setRange($('#trim'),Math.min(20,S.cfg.trim_px??2));$('#trimN').value=S.cfg.trim_px??2;{const u=S.cfg.trim_unit==='mm'?'mm':'px';$('#trimTxt').textContent=`최대 ${S.cfg.trim_px??2}${u} · 테두리 선·검은 띠·흰 줄만`;$$('#trimUnit button').forEach(b=>b.classList.toggle('on',b.dataset.v===u))}
   syncBrush();
   if(!has)return;
@@ -1601,10 +1601,20 @@ function syncUI(){try{secTxt()}catch(e){}
   $('#hH').innerHTML=inf[bs]?`${inf[bs].meta.w}×${inf[bs].meta.h}`+((o.w!==inf[bs].meta.w||o.h!==inf[bs].meta.h)?` → <span class="hchg">${o.w}×${o.h}</span>`:''):'';  /* 크기가 바뀌는 수정(크롭·회전·크기)이 있을 때만 결과 크기 표시 */
   $('#btnUndo').disabled=!S.hist.length;$('#btnRedo').disabled=!S.fut.length;
 }
-function renderQC(){const box=$('#qc');if(!S.cur){box.innerHTML='';return}const q=qcList();
-  if(!q.length){box.innerHTML=`<div class="qc-ok">${ic('circle-check',18)}${isAuto()?'자동 보정 결과 이상 없음':'자동 검사 이상 없음'} · 확인했으면 <kbd>Space</kbd></div>`;return}
+/* 방향 맞춤이 왜 됐는지·안 됐는지 한 줄로 알려 줌 (본문 글자·라벨 방향 맞춤을 켠 경우) */
+function orientHint(){if(!S.cur||!(S.cfg.text_rot||S.cfg.label_rot))return'';const f=S.files[S.idx],inf=S.cur.info.orig,chip=(m,btn)=>`<span class="qchip info">${ic('info',16)}${m}${btn||''}</span>`;
+  if(S.cfg.on_load==='hp')return chip('자동 보정이 꺼져 있어 방향 맞춤을 하지 않아요','<button data-orient="on">자동 보정 켜기</button>');
+  if(!inf)return'';
+  if(f&&S.cur.info.hp&&REVIEWED.includes(f.status)&&!isAuto())return chip('이미 검수한 장이라 저장된 그대로 보여 줘요','<button data-orient="redo">원본에서 다시 맞춤</button>');
+  const t=S.cfg.text_rot&&inf.trot,l=S.cfg.label_rot&&inf.label;
+  if(t)return t.rot?chip(`본문 글자 기준 ${t.rot}° 회전`):'';
+  if(l)return l.rot?chip(`라벨 번호 기준 ${l.rot}° 회전`):'';
+  return chip(S.cfg.text_rot?'본문 방향을 판단하지 못해 그대로 뒀어요 · 방향을 직접 확인하세요':'라벨 번호를 찾지 못해 그대로 뒀어요')}
+function renderQC(){const box=$('#qc');if(!S.cur){box.innerHTML='';return}const q=qcList(),oh=orientHint();
+  const bindOrient=()=>box.querySelectorAll('[data-orient]').forEach(b=>b.onclick=()=>{if(b.dataset.orient==='on')$('#swOnLoad').click();else if(S.autoEd){commit(x=>Object.assign(x,clone(S.autoEd)),false);renderQC();toast('원본에서 다시 자동 보정했어요 · 확인 후 Space 로 저장')}});
+  if(!q.length){box.innerHTML=(oh||'')+`<div class="qc-ok">${ic('circle-check',18)}${isAuto()?'자동 보정 결과 이상 없음':'자동 검사 이상 없음'} · 확인했으면 <kbd>Space</kbd></div>`;bindOrient();return}
   const FIX={tilt:'기울기 보정',paper:'테두리 제거',balance:'여백 균등화',orig_auto:'원본에서 자동 보정',mode_paper:'용지 경계로',mode_content:'내용+여백으로',crop:'직접 크롭'};
-  box.innerHTML=q.map(w=>(['orig_auto','mode_paper','mode_content'].includes(w.fix)?{...w,fix:null}:w)).map(w=>`<span class="qchip ${w.level}">${ic(w.level==='error'?'circle-alert':w.level==='info'?'info':'triangle-alert',16)}${w.msg}${w.fix?`<button data-fix="${w.fix}">${FIX[w.fix]}</button>`:''}</span>`).join('');
+  box.innerHTML=q.map(w=>(['orig_auto','mode_paper','mode_content'].includes(w.fix)?{...w,fix:null}:w)).map(w=>`<span class="qchip ${w.level}">${ic(w.level==='error'?'circle-alert':w.level==='info'?'info':'triangle-alert',16)}${w.msg}${w.fix?`<button data-fix="${w.fix}">${FIX[w.fix]}</button>`:''}</span>`).join('')+oh;bindOrient();
   box.querySelectorAll('[data-fix]').forEach(b=>b.onclick=()=>applyFix(b.dataset.fix))}
 function renderHead(){const f=S.files[S.idx];
   $('#tName').textContent=f?f.name:'ScanQC';
@@ -2094,8 +2104,8 @@ $('#segTool').onclick=e=>{const b=e.target.closest('button');if(!b)return;const 
 $('#segBase').onclick=e=>{const b=e.target.closest('button');if(b)toggleBase(b.dataset.v)};
 $('#swOnLoad').onclick=()=>{S.cfg.on_load=S.cfg.on_load==='hp'?(S.lastOnLoad||'auto'):(S.lastOnLoad=S.cfg.on_load,'hp');api.post('/api/settings',{on_load:S.cfg.on_load}).catch(()=>{});syncUI();
   toast(S.cfg.on_load==='hp'?'다음 파일부터 보정본 파일을 그대로 보여 줘요':S.cfg.on_load==='learn'?'다음 파일부터 작업 따라 배우기로 맞춰요':'다음 파일부터 원본에서 자동 보정해요');if(S.idx>=0&&!dirty()){delete S.memo[S.cur.name];go(S.idx)}};
-$('#tLabel').onclick=()=>{S.cfg.label_rot=S.cfg.label_rot===false;api.post('/api/settings',{label_rot:S.cfg.label_rot}).catch(()=>{});syncUI();
-  toast(S.cfg.label_rot?'라벨 번호가 정면으로 보이게 방향을 맞춰요':'라벨 방향 맞춤을 껐어요');if(S.cur&&isAuto()&&S.cur.info.orig){S.autoEd=nextAuto();S.initEdits=clone(S.autoEd);commit(x=>Object.assign(x,clone(S.autoEd)),false);renderQC()}};
+$('#tLabel').onclick=()=>{S.cfg.label_rot=S.cfg.label_rot===false;const b0={label_rot:S.cfg.label_rot};if(S.cfg.label_rot&&S.cfg.on_load==='hp'){S.cfg.on_load='auto';b0.on_load='auto'}api.post('/api/settings',b0).catch(()=>{});syncUI();
+  toast(S.cfg.label_rot?'라벨 번호가 정면으로 보이게 방향을 맞춰요':'라벨 방향 맞춤을 껐어요');if(S.cur&&isAuto()&&S.cur.info.orig){S.autoEd=nextAuto();S.initEdits=clone(S.autoEd);commit(x=>Object.assign(x,clone(S.autoEd)),false);renderQC()}else if(b0.on_load&&S.idx>=0&&!dirty()){delete S.memo[S.cur.name];go(S.idx)}else renderQC()};
 /* 본문 글자로 방향 맞춤: 켜면 '다음 장 열 때 자동 맞춤'도 같이 켜고, 지금 파일도 (손대기 전이면) 다시 계산 */
 $('#tText').onclick=async()=>{const on=!S.cfg.text_rot,b={text_rot:on};S.cfg.text_rot=on;if(on&&S.cfg.on_load==='hp'){S.cfg.on_load='auto';b.on_load='auto'}syncUI();
   toast(on?'본문 글자를 보고 눕거나 거꾸로 된 장을 바로 세워요':'본문 글자 방향 맞춤을 껐어요');const pristine=isAuto()||(S.cur&&isDefault(S.edits));
