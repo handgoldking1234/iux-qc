@@ -438,6 +438,7 @@ a.btn{text-decoration:none}
 .cmp-tbl tr.bad td{color:#ffb347}.cmp-tbl tr.bad{cursor:pointer}.cmp-tbl tr.det td{text-align:left;color:var(--sub);font-size:12px;line-height:1.7;word-break:break-all}.cmp-tbl tr.det b{color:var(--text)}
 .rec-h{display:flex;align-items:center;gap:6px;width:100%;padding:4px 8px 4px 0;color:var(--sub);font-size:12px;text-align:left}.rec-h small{color:var(--mute)}.rec-h svg{margin-left:auto;transition:.15s;transform:rotate(90deg)}.rec-h.fold svg{transform:none}.rec-h:hover{color:var(--text)}
 .rec-list{display:flex;flex-direction:column;max-height:104px;overflow-y:auto;scrollbar-width:thin}.rec-list[hidden]{display:none}
+.slot{position:relative}.slot .sx{position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:4px;display:grid;place-items:center;color:var(--mute);opacity:.75}.slot .sx:hover{opacity:1;background:#3a3a3a;color:var(--text)}
 </style>
 </head>
 <body>
@@ -816,7 +817,7 @@ a.btn{text-decoration:none}
   <h3>PC 설치형 ScanQC <button class="icon-btn" data-close data-i="x"></button></h3>
   <p class="hint" style="font-size:13px;margin:0 0 12px">Windows 10·11용 · 인터넷 없이 동작 · 폴더 전체 경로 표시 · 파이썬 포함(따로 설치할 것 없음)</p>
   <ol class="steps">
-    <li>아래 <b>설치 파일 받기</b>로 <b>ScanQC_Setup.exe</b> 내려받기 (약 40MB · 최신 버전 1.4.0)</li>
+    <li>아래 <b>설치 파일 받기</b>로 <b>ScanQC_Setup.exe</b> 내려받기 (약 40MB · 최신 버전 1.4.1)</li>
     <li>더블클릭 → <b>확인</b> 하면 설치하고 바로 실행돼요. 바탕화면·시작 메뉴에 ScanQC 아이콘이 생겨요 (관리자 권한 필요 없음)</li>
     <li>처음 한 번 'Windows의 PC 보호' 창이 뜨면 <b>추가 정보 → 실행</b></li>
     <li><b>이미 쓰고 있다면</b> 새 설치 파일을 그냥 실행하면 업데이트돼요. 설정·검수 기록은 그대로 남아요</li>
@@ -1797,7 +1798,7 @@ const NSLOT=9;let SLOTS=Array(NSLOT).fill(null);try{const v=JSON.parse(localStor
 function saveSlots(){try{localStorage.setItem('scanqc:slots',JSON.stringify(SLOTS))}catch(e){}}
 function renderSlots(){let last=-1;SLOTS.forEach((s,i)=>{if(s)last=i});const vis=Math.max(3,Math.min(NSLOT,Math.ceil((last+2)/3)*3));$('#slotAll').hidden=vis>=NSLOT;$('#slotAll').textContent=$('#slots').classList.contains('all')?'접기':'모두 보기';
   $$('#slots .slot').forEach((b,i)=>{const s=SLOTS[i],d=s?(pinParts(s).join(' · ')||'보정'):'';b.classList.toggle('has',!!s);b.classList.toggle('more',i>=vis);
-  b.innerHTML='<b>'+(i+1)+'</b><small>'+(s?escH(d):'비어 있음')+'</small>';
+  b.innerHTML='<b>'+(i+1)+'</b><small>'+(s?escH(d):'비어 있음')+'</small>'+(s?'<i class="sx" data-del title="'+(i+1)+'번 작업 지우기 (비우고 다시 저장할 수 있어요)">'+ic('x',11)+'</i>':'');
   b.title=s?`${i+1}번 작업: ${d}\n클릭 또는 ${i+1} → 이 장에 적용\nShift+클릭 또는 Shift+${i+1} → 지금 보정으로 바꾸기`:`비어 있음 · 클릭하면 지금 보정을 저장 (Shift+${i+1})`})}
 function flashSlot(n){const b=$('#slots .slot[data-n="'+n+'"]');if(!b)return;b.classList.add('flash');setTimeout(()=>b.classList.remove('flash'),500)}
 function slotSave(n){if(!S.cur||S.origEdit)return;if(isDefault(S.edits)){toast('저장할 보정이 없어요 · 먼저 이 장을 고치세요','warn');return}
@@ -2146,7 +2147,7 @@ $('#trimUnit').onclick=e=>{const b=e.target.closest('[data-v]');if(b)setTrim(S.c
 $('#trim').oninput=e=>setTrim(e.target.value);$('#trimN').onchange=e=>setTrim(e.target.value);
 
 $('#btnPaste').onclick=pastePrev;$('#btnPin').onclick=pinNow;renderSlots();
-$('#slots').onclick=e=>{const b=e.target.closest('.slot');if(!b)return;const n=+b.dataset.n;(e.shiftKey||!SLOTS[n-1])?slotSave(n):slotApply(n)};  /* 빈 칸은 클릭만 해도 저장 */
+$('#slots').onclick=e=>{const b=e.target.closest('.slot');if(!b)return;const n=+b.dataset.n;if(e.target.closest('[data-del]')){e.stopPropagation();SLOTS[n-1]=null;saveSlots();renderSlots();toast(`${n}번 작업을 지웠어요 · 이 장을 고친 뒤 클릭하거나 Shift+${n} 로 다시 저장하세요`,'ok',3200);return}(e.shiftKey||!SLOTS[n-1])?slotSave(n):slotApply(n)};  /* 빈 칸은 클릭만 해도 저장 */
 $('#btnBatch').onclick=openBatch;$('#slotAll').onclick=()=>{$('#slots').classList.toggle('all');renderSlots()};$('#planX').onclick=()=>{S.plan=null;syncPlan();toast('예약을 취소했어요')};$('#bGo').onclick=runBatch;
 $('#bSlot').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;$$('#bSlot button').forEach(x=>x.classList.toggle('on',x===b));bInfo()};
 ['#bFrom','#bTo'].forEach(q=>{$(q).oninput=bInfo;$(q).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();runBatch()}}});
